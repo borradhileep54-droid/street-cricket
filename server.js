@@ -1,0 +1,132 @@
+// STREET CRICKET LIVE - zero-dependency backend (REST + Server-Sent Events + JSON persistence)
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const PORT=process.env.PORT||3000,DB=path.join(__dirname,'data.json');
+let db={};try{db=JSON.parse(fs.readFileSync(DB,'utf8'))}catch{}
+const save=()=>fs.writeFileSync(DB,JSON.stringify(db));
+const subs={};
+
+// ---- Scoring engine: state is derived by replaying the event log (makes undo trivial & safe) ----
+function inn(m,i){
+ const I=m.innings[i],squad=m.teams[I.bat].players,maxW=Math.max(1,squad.length-1);
+ const S={team:I.bat,runs:0,wkts:0,balls:0,extras:0,batters:{},bowlers:{},order:[],striker:null,nonStriker:null,bowler:null,prev:null,over:[],log:[],opened:false,maxW};
+ const B=n=>S.batters[n]||(S.order.push(n),S.batters[n]={r:0,b:0,f:0,s:0,out:false,how:''});
+ const W=n=>S.bowlers[n]||(S.bowlers[n]={b:0,r:0,w:0,m:0,or:0});
+ let slot=null;
+ for(const e of I.events){
+  if(e.t==='open'){S.opened=true;S.striker=e.s;S.nonStriker=e.n;B(e.s);B(e.n)}
+  else if(e.t==='bowler'){S.bowler=e.name;W(e.name).or=0;S.over=[]}
+  else if(e.t==='bat'){B(e.name);if(slot==='s')S.striker=e.name;else S.nonStriker=e.name;slot=null}
+  else if(e.t==='ball'){
+   const k=e.k,rn=+e.runs||0,legal=k!=='wd'&&k!=='nb',tot=rn+(legal?0:1);
+   const st=B(S.striker),bn=S.bowler,bw=W(bn),sn=S.striker;
+   S.runs+=tot;S.extras+=k==='wd'?tot:k==='nb'?1:(k==='bye'||k==='lb')?rn:0;
+   if(k!=='wd')st.b++;
+   if(k==='run'||k==='nb'||k==='wkt'){st.r+=rn;if(rn===4)st.f++;if(rn===6)st.s++}
+   if(k!=='bye'&&k!=='lb'){bw.r+=tot;bw.or+=tot}
+   if(legal){S.balls++;bw.b++}
+   const lb=legal?`${(S.balls-1)/6|0}.${(S.balls-1)%6+1}`:`${S.balls/6|0}.${S.balls%6}`;
+   const tag=k==='run'?String(rn):k==='wd'?'Wd'+(rn?'+'+rn:''):k==='nb'?'Nb'+(rn?'+'+rn:''):k==='bye'?rn+'B':k==='lb'?rn+'Lb':'W';
+   const pl=rn+' run'+(rn>1?'s':'');
+   const desc=k==='run'?(rn===0?'no run':rn===4?'FOUR!':rn===6?'SIX!':pl):k==='wd'?'wide'+(rn?' + '+pl:''):k==='nb'?'no ball'+(rn?' + '+pl:''):k==='bye'?'bye, '+pl:k==='lb'?'leg bye, '+pl:'OUT! '+e.how;
+   if(k==='wkt'){
+    S.wkts++;const o=e.out==='n'?S.nonStriker:S.striker;B(o).out=true;B(o).how=e.how+(e.how==='Run Out'?'':' b '+bn);
+    if(!/Run Out|Retired/.test(e.how))bw.w++;
+    if(o===S.striker){S.striker=null;slot='s'}else{S.nonStriker=null;slot='n'}
+   }else if(rn%2){[S.striker,S.nonStriker]=[S.nonStriker,S.striker]}
+   S.over.push(tag);S.log.unshift({o:lb,tag,txt:`${bn} to ${sn}, ${desc}`});
+   if(legal&&S.balls%6===0){ // end of over: swap ends, maiden check, need new bowler
+    [S.striker,S.nonStriker]=[S.nonStriker,S.striker];if(slot)slot=slot==='s'?'n':'s';
+    if(bw.or===0)bw.m++;S.prev=bn;S.bowler=null;
+   }
+  }
+ }
+ S.target=i>0?inn(m,0).runs+1:null;
+ S.done=S.wkts>=maxW||S.balls>=m.overs*6||(S.target!=null&&S.runs>=S.target);
+ S.slot=slot;S.needs=!S.opened?'open':S.done?'done':slot?'bat':!S.bowler?'bowler':'ball';
+ return S;
+}
+function view(m){
+ const inns=m.innings.map((_,i)=>inn(m,i)),last=inns[inns.length-1];
+ const state=m.cancelled?'cancelled':!inns[0].opened?'upcoming':inns.length===2&&last.done?'completed':inns.length===1&&last.done?'break':'live';
+ let result=null;
+ if(state==='completed'){const a=inns[0],b=inns[1],tn=x=>m.teams[x.team].name,pl=(n,u)=>n+' '+u+(n>1?'s':'');
+  if(b.runs>=b.target)result=`${tn(b)} won by ${pl(b.maxW-b.wkts,'wicket')}`;
+  else if(b.runs<a.runs)result=`${tn(a)} won by ${pl(a.runs-b.runs,'run')}`;else result='Match tied';}
+ return{slug:m.slug,teams:m.teams,overs:m.overs,location:m.location,organizer:m.organizer,toss:m.toss,state,inns,result,potm:m.potm||null,created:m.created,seq:m.seq};
+}
+const summary=m=>{const v=view(m);return{slug:v.slug,state:v.state,overs:v.overs,location:v.location,result:v.result,created:v.created,
+ teams:{A:{name:v.teams.A.name,color:v.teams.A.color},B:{name:v.teams.B.name,color:v.teams.B.color}},inns:v.inns.map(s=>({team:s.team,runs:s.runs,wkts:s.wkts,balls:s.balls}))}};
+const list=()=>Object.values(db).map(summary).sort((a,b)=>b.created-a.created);
+
+function apply(m,b){
+ const n=m.innings.length-1,I=m.innings[n],S=inn(m,n),need=S.needs,sq=t=>m.teams[t].players;
+ const bat=sq(S.team),bowl=sq(S.team==='A'?'B':'A');
+ switch(b.type){
+  case'open':if(need!=='open'||b.s===b.n||!bat.includes(b.s)||!bat.includes(b.n))throw'Invalid openers';I.events.push({t:'open',s:b.s,n:b.n});break;
+  case'bowler':if(need!=='bowler'||!bowl.includes(b.name))throw'Bowler not allowed now';
+   if(bowl.length>1&&b.name===S.prev)throw'Same bowler cannot bowl consecutive overs';I.events.push({t:'bowler',name:b.name});break;
+  case'bat':if(need!=='bat'||!bat.includes(b.name)||S.batters[b.name])throw'Invalid batter';I.events.push({t:'bat',name:b.name});break;
+  case'ball':if(need!=='ball')throw'Not ready for a delivery';
+   if(!['run','wd','nb','bye','lb','wkt'].includes(b.k))throw'Bad delivery';
+   const r=Math.max(0,Math.min(7,parseInt(b.runs)||0));
+   I.events.push({t:'ball',k:b.k,runs:r,how:b.how||'Bowled',out:b.out==='n'?'n':'s'});break;
+  case'undo':if(I.events.length)I.events.pop();else if(n>0)m.innings.pop();else throw'Nothing to undo';break;
+  case'next':if(n!==0||!S.done)throw'Innings not finished';m.innings.push({bat:S.team==='A'?'B':'A',events:[]});break;
+  case'potm':m.potm=String(b.name||'').slice(0,60);break;
+  case'cancel':m.cancelled=!m.cancelled;break;
+  case'edit':if(b.location!=null)m.location=String(b.location).slice(0,80);if(b.organizer!=null)m.organizer=String(b.organizer).slice(0,60);
+   ['A','B'].forEach(t=>{if(b['name'+t])m.teams[t].name=String(b['name'+t]).slice(0,30);
+    if(Array.isArray(b['players'+t])&&b['players'+t].length>=2&&!m.innings.some(x=>x.events.length))m.teams[t].players=b['players'+t].map(s=>String(s).trim().slice(0,30)).filter(Boolean)});break;
+  default:throw'Unknown action';
+ }
+ m.seq++;
+}
+// ---- HTTP ----
+const json=(res,c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
+const body=req=>new Promise(r=>{let d='';req.on('data',c=>{d+=c;if(d.length>2e5)req.destroy()});req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({})}})});
+function push(slug){const m=db[slug];
+ if(m){const v=`data: ${JSON.stringify(view(m))}\n\n`;(subs[slug]||[]).forEach(r=>r.write(v))}
+ const l=`data: ${JSON.stringify(list())}\n\n`;(subs['*']||[]).forEach(r=>r.write(l))}
+function stream(req,res,k,first){
+ res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache',Connection:'keep-alive'});
+ res.write(`data: ${JSON.stringify(first)}\n\n`);(subs[k]=subs[k]||new Set()).add(res);req.on('close',()=>subs[k].delete(res));
+}
+setInterval(()=>Object.values(subs).forEach(s=>s.forEach(r=>r.write(': ping\n\n'))),25000);
+const slugify=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
+
+http.createServer(async(req,res)=>{
+ const u=new URL(req.url,'http://x'),p=u.pathname.split('/').filter(Boolean);
+ try{
+  if(p[0]==='api'){
+   if(p[1]==='stream')return stream(req,res,'*',list());
+   if(p[1]!=='matches')return json(res,404,{error:'Not found'});
+   if(!p[2]){
+    if(req.method==='GET')return json(res,200,list());
+    if(req.method==='POST'){const b=await body(req),T={};
+     for(const t of['A','B']){const x=b['team'+t]||{};const pl=(x.players||[]).map(s=>String(s).trim().slice(0,30)).filter(Boolean);
+      if(!x.name||pl.length<2)return json(res,400,{error:`Team ${t} needs a name and at least 2 players`});
+      T[t]={name:String(x.name).slice(0,30),color:/^#[0-9a-f]{6}$/i.test(x.color)?x.color:'#39ff14',players:pl}}
+     const overs=[5,6,10,15,20].includes(+b.overs)?+b.overs:6;
+     let slug=slugify(b.slug||`${T.A.name}-vs-${T.B.name}`)||'match';if(db[slug])slug+='-'+crypto.randomBytes(2).toString('hex');
+     const win=b.tossWinner==='B'?'B':'A',bat=(b.decision==='bowl')===(win==='A')?'B':'A';
+     const key=crypto.randomBytes(8).toString('hex');
+     db[slug]={slug,key,teams:T,overs,location:String(b.location||'Local Ground').slice(0,80),organizer:String(b.organizer||'Organizer').slice(0,60),
+      toss:{winner:win,decision:b.decision==='bowl'?'bowl':'bat'},innings:[{bat,events:[]}],seq:0,created:Date.now()};
+     save();push(slug);return json(res,201,{slug,key});}
+   }
+   const m=db[p[2]];if(!m)return json(res,404,{error:'Match not found'});
+   if(p[3]==='stream')return stream(req,res,m.slug,view(m));
+   if(!p[3]&&req.method==='GET')return json(res,200,view(m));
+   if(p[3]==='event'&&req.method==='POST'){
+    if(req.headers['x-key']!==m.key)return json(res,403,{error:'Only the organizer can score this match'});
+    const b=await body(req);
+    if(b.type==='delete'){delete db[m.slug];save();(subs[m.slug]||[]).forEach(r=>r.end());push(m.slug);return json(res,200,{ok:true})}
+    if(b.seq!=null&&b.seq!==m.seq)return json(res,409,{error:'Out of sync / duplicate update ignored'});
+    try{apply(m,b)}catch(e){return json(res,400,{error:String(e)})}
+    save();push(m.slug);return json(res,200,{ok:true});
+   }
+   return json(res,404,{error:'Not found'});
+  }
+  res.writeHead(200,{'Content-Type':'text/html'});res.end(fs.readFileSync(path.join(__dirname,'public','index.html')));
+ }catch(e){json(res,500,{error:'Server error'})}
+}).listen(PORT,()=>console.log(`STREET CRICKET LIVE running on http://localhost:${PORT}`));
