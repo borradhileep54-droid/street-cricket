@@ -7,6 +7,7 @@ const subs={};
 // ---- Auth: admin from env (ADMIN_USER / ADMIN_PASS), viewers stored hashed in meta.json ----
 const META=path.join(__dirname,'meta.json');let meta={users:{},secret:crypto.randomBytes(24).toString('hex')};
 try{meta=Object.assign(meta,JSON.parse(fs.readFileSync(META,'utf8')))}catch{}
+meta.tourneys=meta.tourneys||{};
 if(process.env.SECRET)meta.secret=process.env.SECRET;
 const saveMeta=()=>fs.writeFileSync(META,JSON.stringify(meta));saveMeta();
 const ADMIN_USER=process.env.ADMIN_USER||'admin',ADMIN_PASS=process.env.ADMIN_PASS||'admin123';
@@ -66,9 +67,9 @@ function view(m){
  if(state==='completed'){const a=inns[0],b=inns[1],tn=x=>m.teams[x.team].name,pl=(n,u)=>n+' '+u+(n>1?'s':'');
   if(b.runs>=b.target)result=`${tn(b)} won by ${pl(b.maxW-b.wkts,'wicket')}`;
   else if(b.runs<a.runs)result=`${tn(a)} won by ${pl(a.runs-b.runs,'run')}`;else result='Match tied';}
- return{slug:m.slug,teams:m.teams,overs:m.overs,location:m.location,organizer:m.organizer,toss:m.toss,state,inns,result,potm:m.potm||null,created:m.created,seq:m.seq};
+ return{slug:m.slug,tid:m.tid||null,teams:m.teams,overs:m.overs,location:m.location,organizer:m.organizer,toss:m.toss,state,inns,result,potm:m.potm||null,created:m.created,seq:m.seq};
 }
-const summary=m=>{const v=view(m);return{slug:v.slug,state:v.state,overs:v.overs,location:v.location,result:v.result,created:v.created,
+const summary=m=>{const v=view(m);return{slug:v.slug,tid:v.tid,state:v.state,overs:v.overs,location:v.location,result:v.result,created:v.created,
  teams:{A:{name:v.teams.A.name,color:v.teams.A.color},B:{name:v.teams.B.name,color:v.teams.B.color}},inns:v.inns.map(s=>({team:s.team,runs:s.runs,wkts:s.wkts,balls:s.balls}))}};
 const list=()=>Object.values(db).map(summary).sort((a,b)=>b.created-a.created);
 
@@ -82,6 +83,15 @@ function stats(){const P={};
    Object.entries(S.bowlers).forEach(([n,b])=>{const p=g(n);seen.add(n);p.ob+=b.b;p.or+=b.r;p.w+=b.w;p.mdn+=b.m})});
   seen.forEach(n=>g(n).m++)}
  return Object.values(P)}
+// ---- Tournaments: points table (win 2, tie 1) with net run rate ----
+const tsum=t=>({id:t.id,name:t.name,overs:t.overs,location:t.location,teams:t.teams.map(x=>({name:x.name,color:x.color})),matches:Object.values(db).filter(m=>m.tid===t.id).length});
+function table(t){const R={};t.teams.forEach(x=>R[x.name]={name:x.name,color:x.color,p:0,w:0,l:0,t:0,pts:0,rf:0,bf:0,ra:0,ba:0});
+ for(const m of Object.values(db).filter(m=>m.tid===t.id)){const v=view(m);if(v.state!=='completed')continue;
+  const[a,b]=v.inns,A=R[m.teams[a.team].name],B=R[m.teams[b.team].name];if(!A||!B)continue;
+  const fb=x=>x.wkts>=x.maxW?m.overs*6:x.balls; // all out counts as full quota
+  A.p++;B.p++;A.rf+=a.runs;A.bf+=fb(a);A.ra+=b.runs;A.ba+=fb(b);B.rf+=b.runs;B.bf+=fb(b);B.ra+=a.runs;B.ba+=fb(a);
+  if(b.runs>=b.target){B.w++;B.pts+=2;A.l++}else if(b.runs<a.runs){A.w++;A.pts+=2;B.l++}else{A.t++;B.t++;A.pts++;B.pts++}}
+ return Object.values(R).map(r=>({name:r.name,color:r.color,p:r.p,w:r.w,l:r.l,t:r.t,pts:r.pts,nrr:(r.bf&&r.ba)?r.rf*6/r.bf-r.ra*6/r.ba:0})).sort((x,y)=>y.pts-x.pts||y.nrr-x.nrr)}
 function apply(m,b){
  const n=m.innings.length-1,I=m.innings[n],S=inn(m,n),need=S.needs,sq=t=>m.teams[t].players;
  const bat=sq(S.team),bowl=sq(S.team==='A'?'B':'A');
@@ -138,6 +148,24 @@ http.createServer(async(req,res)=>{
     if(req.method==='POST'){const b=await body(req);delete meta.users[String(b.username||'')];saveMeta()}
     return json(res,200,Object.entries(meta.users).map(([n,x])=>({name:n,created:x.created})))}
    if(p[1]==='stats'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});return json(res,200,stats())}
+   if(p[1]==='tournaments'){
+    if(!p[2]){
+     if(req.method==='GET')return json(res,200,Object.values(meta.tourneys).map(tsum).reverse());
+     if(req.method==='POST'){if(!isAdmin(req))return json(res,403,{error:'Only the admin can create tournaments'});
+      const b=await body(req),name=String(b.name||'').trim().slice(0,60);if(!name)return json(res,400,{error:'Tournament name is required'});
+      const tm=Array.isArray(b.teams)?b.teams.slice(0,16):[];if(tm.length<2)return json(res,400,{error:'Add at least 2 teams'});
+      const teams=[],names=new Set();
+      for(const x of tm){const n=String(x.name||'').trim().slice(0,30),pl=(x.players||[]).map(q=>String(q).trim().slice(0,30)).filter(Boolean);
+       if(!n||pl.length<2)return json(res,400,{error:'Every team needs a name and at least 2 players'});
+       if(names.has(n.toLowerCase()))return json(res,400,{error:'Team names must be different'});names.add(n.toLowerCase());
+       teams.push({name:n,color:/^#[0-9a-f]{6}$/i.test(x.color)?x.color:'#39ff14',players:pl})}
+      let id=slugify(name)||'tournament';if(meta.tourneys[id])id+='-'+crypto.randomBytes(2).toString('hex');
+      meta.tourneys[id]={id,name,overs:[5,6,7,8,10,15,20].includes(+b.overs)?+b.overs:8,location:String(b.location||'Local Ground').slice(0,80),teams,created:Date.now()};
+      saveMeta();return json(res,201,{id})}
+    }
+    const t=meta.tourneys[p[2]];if(!t)return json(res,404,{error:'Tournament not found'});
+    if(p[3]==='delete'&&req.method==='POST'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});delete meta.tourneys[t.id];saveMeta();return json(res,200,{ok:true})}
+    return json(res,200,Object.assign({},t,{table:table(t),matches:Object.values(db).filter(m=>m.tid===t.id).map(summary).sort((a,b)=>b.created-a.created)}))}
    if(p[1]!=='matches')return json(res,404,{error:'Not found'});
    if(!p[2]){
     if(req.method==='GET')return json(res,200,list());
@@ -145,11 +173,11 @@ http.createServer(async(req,res)=>{
      for(const t of['A','B']){const x=b['team'+t]||{};const pl=(x.players||[]).map(s=>String(s).trim().slice(0,30)).filter(Boolean);
       if(!x.name||pl.length<2)return json(res,400,{error:`Team ${t} needs a name and at least 2 players`});
       T[t]={name:String(x.name).slice(0,30),color:/^#[0-9a-f]{6}$/i.test(x.color)?x.color:'#39ff14',players:pl}}
-     const overs=[5,6,10,15,20].includes(+b.overs)?+b.overs:6;
+     const overs=[5,6,7,8,10,15,20].includes(+b.overs)?+b.overs:6;
      let slug=slugify(b.slug||`${T.A.name}-vs-${T.B.name}`)||'match';if(db[slug])slug+='-'+crypto.randomBytes(2).toString('hex');
      const win=b.tossWinner==='B'?'B':'A',bat=(b.decision==='bowl')===(win==='A')?'B':'A';
      const key=crypto.randomBytes(8).toString('hex');
-     db[slug]={slug,key,teams:T,overs,location:String(b.location||'Local Ground').slice(0,80),organizer:String(b.organizer||'Organizer').slice(0,60),
+     db[slug]={slug,key,tid:(b.tid&&meta.tourneys[b.tid])?b.tid:undefined,teams:T,overs,location:String(b.location||'Local Ground').slice(0,80),organizer:String(b.organizer||'Organizer').slice(0,60),
       toss:{winner:win,decision:b.decision==='bowl'?'bowl':'bat'},innings:[{bat,events:[]}],seq:0,created:Date.now()};
      save();push(slug);return json(res,201,{slug,key});}
    }

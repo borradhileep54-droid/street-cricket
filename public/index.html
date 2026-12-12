@@ -63,6 +63,8 @@ async function route(){
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')===location.pathname));
  window.scrollTo(0,0);
  if(p[0]==='match')return matchPage(p[1]);
+ if(p[0]==='tournaments')return tList();
+ if(p[0]==='tournament'){if(p[1]==='new'){if(!adm())return;return tNew()}return tPage(p[1])}
  if(p[0]==='login')return loginPage();
  if(p[0]==='create'){if(!adm())return;return createPage()}
  if(p[0]==='stats'){if(!adm())return;return statsPage()}
@@ -74,13 +76,13 @@ function histPage(){const a=LIST.filter(s=>s.state==='completed'||s.state==='can
 function homePage(){
  const live=LIST.filter(s=>s.state==='live'||s.state==='break'),f=live[0];
  app.innerHTML=`<div class="hero"><h1>STREET <b>CRICKET</b> <i>LIVE</i></h1><p><small>Ball-by-ball live scores for local street cricket. No login to watch.</small></p>
- ${adm0()?'<a class="btn" href="/create" data-l>Create Match</a>':''}<a class="btn y" href="/live" data-l>Live Matches</a><a class="btn o" href="/history" data-l>Match History</a></div>
+ ${adm0()?'<a class="btn" href="/create" data-l>Create Match</a>':''}<a class="btn y" href="/live" data-l>Live Matches</a><a class="btn o" href="/history" data-l>Match History</a><a class="btn o" href="/tournaments" data-l>Tournaments</a></div>
  ${f?`<div class="board"><span class="bd live">● FEATURED LIVE</span>${card(f).replace('class="card"','class="card" style="background:none;border:0;padding:6px 0"')}</div>`:'<div class="card" style="text-align:center">No live match right now — start one in 30 seconds.</div>'}
  ${sect('Currently Live',live)}${sect('Upcoming',LIST.filter(s=>s.state==='upcoming'))}${sect('Completed',LIST.filter(s=>s.state==='completed').slice(0,6))}`}
 
 function createPage(){
  const tm=t=>`<div class="card"><h3 style="margin-top:0">Team ${t}</h3><label>Team name</label><input id="n${t}" placeholder="Team ${t}"><label>Team colour</label><input id="c${t}" type="color" value="${t==='A'?'#39ff14':'#ffe600'}"><label>Players</label><div id="rows${t}"></div><button class="btn o" onclick="addRow('${t}')">+ Add player</button></div>`;
- app.innerHTML=`<h2>Create Match</h2><div class="two">${tm('A')}${tm('B')}</div><div class="card"><div class="two"><div><label>Overs</label><select id="ov">${[5,6,10,15,20].map(o=>`<option>${o}</option>`).join('')}</select>
+ app.innerHTML=`<h2>Create Match</h2><div class="two">${tm('A')}${tm('B')}</div><div class="card"><div class="two"><div><label>Overs</label><select id="ov">${[5,6,7,8,10,15,20].map(o=>`<option>${o}</option>`).join('')}</select>
  <label>Toss won by</label><select id="tw"><option value="A">Team A</option><option value="B">Team B</option></select>
  <label>Elected to</label><select id="dc"><option value="bat">Bat</option><option value="bowl">Bowl</option></select></div>
  <div><label>Location</label><input id="loc" placeholder="Gully Ground, Indiranagar"><label>Organizer name</label><input id="org"><label>Custom URL name (optional)</label><input id="slug" placeholder="street-cricket-final-2026"></div></div>
@@ -162,10 +164,37 @@ async function edit(slug){
  for(const t of['A','B']){const nm=prompt(`Team ${t} name`,v.teams[t].name);if(nm===null)return;b['name'+t]=nm;const pl=prompt(`Team ${t} players (comma separated; locked once play starts)`,v.teams[t].players.join(', '));if(pl===null)return;b['players'+t]=pl.split(',')}
  ev(slug,b)}
 async function del(slug){if(!confirm('Delete this match permanently?'))return;await ev(slug,{type:'delete'});const k=K();delete k[slug];localStorage.sc=JSON.stringify(k)}
+// ---- tournaments ----
+let TN=0,TD=null;
+async function tList(){const T=await(await fetch('/api/tournaments')).json();
+ app.innerHTML=`<h2>Tournaments</h2>${adm0()?'<a class="btn" href="/tournament/new" data-l>+ Create Tournament</a>':''}<div class="grid" style="margin-top:12px">${T.map(t=>`<a class="card" href="/tournament/${t.id}" data-l><b style="font-size:18px">🏆 ${esc(t.name)}</b><br><small>${esc(t.location)} · ${t.overs} overs · ${t.teams.length} teams · ${t.matches} matches</small></a>`).join('')||'<div class="card">No tournaments yet.</div>'}</div>`}
+function tNew(){TN=0;app.innerHTML=`<h2>Create Tournament</h2><div class="card"><div class="two"><div><label>Tournament name</label><input id="tn" placeholder="Street Premier League 2026"><label>Overs per match</label><select id="tov">${[5,6,7,8,10,15,20].map(o=>`<option ${o===8?'selected':''}>${o}</option>`).join('')}</select></div><div><label>Location</label><input id="tl" placeholder="Gully Ground"></div></div></div><div id="tteams" class="grid"></div><p><button class="btn o" onclick="addTeam()">+ Add team</button><button class="btn" onclick="saveT()">Create Tournament</button></p>`;addTeam();addTeam()}
+function addTeam(){if(document.querySelectorAll('.tm').length>=16)return;const i=TN++,d=document.createElement('div');d.className='card tm';
+ d.innerHTML=`<div style="display:flex;gap:8px;align-items:center"><input class="tnm" placeholder="Team name" style="margin:0"><input class="tcl" type="color" value="#${['39ff14','ffe600','1d8cff','ff4d4d','ff8a00','b84dff','00e5ff','ff4da6'][i%8]}" style="width:60px;margin:0"><button class="x" onclick="rmTeam(this)" title="Remove team">✕</button></div><label>Players</label><div id="rowsT${i}"></div><button class="btn o" onclick="addRow('T${i}')">+ Add player</button>`;
+ $('#tteams').appendChild(d);addRow('T'+i);addRow('T'+i)}
+function rmTeam(b){if(document.querySelectorAll('.tm').length<=2)return alert('A tournament needs at least 2 teams');b.closest('.tm').remove()}
+async function saveT(){const teams=[...document.querySelectorAll('.tm')].map(d=>({name:d.querySelector('.tnm').value.trim(),color:d.querySelector('.tcl').value,players:[...d.querySelectorAll('.prow input')].map(i=>i.value.trim()).filter(Boolean)}));
+ const r=await fetch('/api/tournaments',{method:'POST',headers:HD(),body:JSON.stringify({name:$('#tn').value,overs:+$('#tov').value,location:$('#tl').value,teams})});
+ const d=await r.json();if(!r.ok)return alert(d.error);go('/tournament/'+d.id)}
+async function tPage(id){
+ app.innerHTML='<div id="tt"></div><div id="tf"></div>';let first=true;
+ const load=async()=>{if(!$('#tt'))return;const r=await fetch('/api/tournaments/'+id);if(!r.ok){app.innerHTML='<div class="card">Tournament not found.</div>';return}
+  const t=TD=await r.json();
+  $('#tt').innerHTML=`<h2>🏆 ${esc(t.name)}</h2><p><small>${esc(t.location)} · ${t.overs} overs per match · Win 2 pts, tie 1</small></p>
+  <div class="card tw"><h3 style="margin:0 0 8px">Points table</h3><table><tr><th>Team</th><th>P</th><th>W</th><th>L</th><th>T</th><th>NRR</th><th>Pts</th></tr>${t.table.map((x,i)=>`<tr><td>${i+1}. <i class="dot" style="background:${x.color}"></i>${esc(x.name)}</td><td>${x.p}</td><td>${x.w}</td><td>${x.l}</td><td>${x.t}</td><td>${x.nrr>=0?'+':''}${x.nrr.toFixed(2)}</td><td><b>${x.pts}</b></td></tr>`).join('')}</table></div>
+  ${sect('Matches',t.matches)||'<div class="card"><small>No matches yet.</small></div>'}
+  <h2>Squads</h2><div class="grid">${t.teams.map(x=>`<div class="card"><b><i class="dot" style="background:${x.color}"></i>${esc(x.name)}</b><br><small>${x.players.map(esc).join(', ')}</small></div>`).join('')}</div>`;
+  if(first&&adm0()){first=false;const o=t.teams.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join('');
+   $('#tf').innerHTML=`<h2>Add match</h2><div class="card"><div class="two"><div><label>Team 1</label><select id="ta">${o}</select><label>Team 2</label><select id="tb">${o}</select></div><div><label>Toss won by</label><select id="tw2"><option value="A">Team 1</option><option value="B">Team 2</option></select><label>Elected to</label><select id="dc2"><option value="bat">Bat</option><option value="bowl">Bowl</option></select></div></div><button class="btn" onclick="addTM()">Create &amp; Start Scoring</button><button class="btn r" onclick="delT()">Delete tournament</button></div>`;$('#tb').selectedIndex=1}};
+ await load();sub('/api/stream',()=>load())}
+async function addTM(){const t=TD,a=t.teams[+$('#ta').value],b=t.teams[+$('#tb').value];if(a===b)return alert('Choose two different teams');
+ const r=await fetch('/api/matches',{method:'POST',headers:HD(),body:JSON.stringify({teamA:a,teamB:b,overs:t.overs,tossWinner:$('#tw2').value,decision:$('#dc2').value,location:t.location,organizer:t.name,tid:t.id})});
+ const d=await r.json();if(!r.ok)return alert(d.error);go('/match/'+d.slug)}
+async function delT(){if(!confirm('Delete this tournament? Its matches stay in Match History.'))return;await fetch(`/api/tournaments/${TD.id}/delete`,{method:'POST',headers:HD()});go('/tournaments')}
 // ---- auth, nav, stats ----
 const adm=()=>{if(adm0())return true;go('/login');return false};
 function navDraw(){const a=adm0();
- $('#nav').innerHTML=[['/','Home'],['/live','Live'],['/history','History'],...(a?[['/create','Create Match'],['/stats','Player Stats'],['/admin','Admin']]:[])].map(([h,t])=>`<a href="${h}" data-l>${t}</a>`).join('');
+ $('#nav').innerHTML=[['/','Home'],['/live','Live'],['/history','History'],['/tournaments','Tournaments'],...(a?[['/create','Create Match'],['/tournament/new','Create Tournament'],['/stats','Player Stats'],['/admin','Admin']]:[])].map(([h,t])=>`<a href="${h}" data-l>${t}</a>`).join('');
  $('#who').innerHTML=ME?`<span>${esc(ME.name)} ${a?'<span class="tag">ADMIN</span>':''}</span><button class="btn o" style="padding:6px 12px" onclick="logout()">Logout</button>`:'<a class="btn" style="padding:6px 14px" href="/login" data-l>Login</a>';
  document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('on',x.getAttribute('href')===location.pathname))}
 function loginPage(){app.innerHTML=`<div class="card auth"><h2 style="margin-top:0">Login</h2><label>Username</label><input id="lu" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"><button class="btn" onclick="doLogin()">Login</button><button class="btn o" onclick="doReg()">Register as viewer</button><p><small>Admins create and score matches and see player stats. Anyone can watch live scores without logging in.</small></p></div>`}
