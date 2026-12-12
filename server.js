@@ -4,6 +4,20 @@ const PORT=process.env.PORT||3000,DB=path.join(__dirname,'data.json');
 let db={};try{db=JSON.parse(fs.readFileSync(DB,'utf8'))}catch{}
 const save=()=>fs.writeFileSync(DB,JSON.stringify(db));
 const subs={};
+// ---- Auth: admin from env (ADMIN_USER / ADMIN_PASS), viewers stored hashed in meta.json ----
+const META=path.join(__dirname,'meta.json');let meta={users:{},secret:crypto.randomBytes(24).toString('hex')};
+try{meta=Object.assign(meta,JSON.parse(fs.readFileSync(META,'utf8')))}catch{}
+if(process.env.SECRET)meta.secret=process.env.SECRET;
+const saveMeta=()=>fs.writeFileSync(META,JSON.stringify(meta));saveMeta();
+const ADMIN_USER=process.env.ADMIN_USER||'admin',ADMIN_PASS=process.env.ADMIN_PASS||'admin123';
+const h256=x=>crypto.createHash('sha256').update(String(x)).digest();
+const eq=(a,b)=>crypto.timingSafeEqual(h256(a),h256(b));
+const hash=(p,salt)=>crypto.scryptSync(p,salt,32).toString('hex');
+const sign=d=>crypto.createHmac('sha256',meta.secret).update(d).digest('hex');
+const mk=(u,role)=>{const d=Buffer.from(JSON.stringify({u,role,e:Date.now()+30*864e5})).toString('base64url');return d+'.'+sign(d)};
+const who=req=>{const[d,sg]=(req.headers.authorization||'').replace('Bearer ','').split('.');if(!d||!sg||!eq(sign(d),sg))return null;
+ try{const o=JSON.parse(Buffer.from(d,'base64url'));return o.e>Date.now()?o:null}catch{return null}};
+const isAdmin=req=>{const w=who(req);return !!w&&w.role==='admin'};
 
 // ---- Scoring engine: state is derived by replaying the event log (makes undo trivial & safe) ----
 function inn(m,i){
@@ -58,6 +72,16 @@ const summary=m=>{const v=view(m);return{slug:v.slug,state:v.state,overs:v.overs
  teams:{A:{name:v.teams.A.name,color:v.teams.A.color},B:{name:v.teams.B.name,color:v.teams.B.color}},inns:v.inns.map(s=>({team:s.team,runs:s.runs,wkts:s.wkts,balls:s.balls}))}};
 const list=()=>Object.values(db).map(summary).sort((a,b)=>b.created-a.created);
 
+// ---- Career player stats aggregated across all matches ----
+function stats(){const P={};
+ const g=n=>P[n.toLowerCase()]||(P[n.toLowerCase()]={name:n,team:'',m:0,inn:0,r:0,b:0,f:0,s:0,hs:0,out:0,ob:0,or:0,w:0,mdn:0});
+ for(const m of Object.values(db)){if(m.cancelled)continue;const v=view(m);if(!v.inns[0].opened)continue;const seen=new Set();
+  v.inns.forEach(S=>{
+   Object.entries(S.batters).forEach(([n,b])=>{const p=g(n);p.team=m.teams[S.team].name;seen.add(n);
+    if(b.b>0||b.out){p.inn++;p.r+=b.r;p.b+=b.b;p.f+=b.f;p.s+=b.s;p.hs=Math.max(p.hs,b.r);if(b.out)p.out++}});
+   Object.entries(S.bowlers).forEach(([n,b])=>{const p=g(n);seen.add(n);p.ob+=b.b;p.or+=b.r;p.w+=b.w;p.mdn+=b.m})});
+  seen.forEach(n=>g(n).m++)}
+ return Object.values(P)}
 function apply(m,b){
  const n=m.innings.length-1,I=m.innings[n],S=inn(m,n),need=S.needs,sq=t=>m.teams[t].players;
  const bat=sq(S.team),bowl=sq(S.team==='A'?'B':'A');
@@ -99,10 +123,25 @@ http.createServer(async(req,res)=>{
  try{
   if(p[0]==='api'){
    if(p[1]==='stream')return stream(req,res,'*',list());
+   if(p[1]==='login'&&req.method==='POST'){const b=await body(req),u=String(b.username||'').trim().toLowerCase(),pw=String(b.password||'');
+    if(eq(u,ADMIN_USER.toLowerCase())&&eq(pw,ADMIN_PASS))return json(res,200,{token:mk(u,'admin'),user:{name:u,role:'admin'}});
+    const x=meta.users[u];if(x&&eq(hash(pw,x.salt),x.hash))return json(res,200,{token:mk(u,'user'),user:{name:u,role:'user'}});
+    return json(res,401,{error:'Wrong username or password'})}
+   if(p[1]==='register'&&req.method==='POST'){const b=await body(req),u=String(b.username||'').trim().toLowerCase(),pw=String(b.password||'');
+    if(!/^[a-z0-9_]{3,20}$/.test(u))return json(res,400,{error:'Username: 3-20 letters, numbers or _'});
+    if(pw.length<6)return json(res,400,{error:'Password must be at least 6 characters'});
+    if(eq(u,ADMIN_USER.toLowerCase())||meta.users[u])return json(res,400,{error:'Username already taken'});
+    const salt=crypto.randomBytes(8).toString('hex');meta.users[u]={salt,hash:hash(pw,salt),created:Date.now()};saveMeta();
+    return json(res,201,{token:mk(u,'user'),user:{name:u,role:'user'}})}
+   if(p[1]==='me'){const w=who(req);return json(res,200,w?{name:w.u,role:w.role}:null)}
+   if(p[1]==='users'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});
+    if(req.method==='POST'){const b=await body(req);delete meta.users[String(b.username||'')];saveMeta()}
+    return json(res,200,Object.entries(meta.users).map(([n,x])=>({name:n,created:x.created})))}
+   if(p[1]==='stats'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});return json(res,200,stats())}
    if(p[1]!=='matches')return json(res,404,{error:'Not found'});
    if(!p[2]){
     if(req.method==='GET')return json(res,200,list());
-    if(req.method==='POST'){const b=await body(req),T={};
+    if(req.method==='POST'){if(!isAdmin(req))return json(res,403,{error:'Only the admin can create matches'});const b=await body(req),T={};
      for(const t of['A','B']){const x=b['team'+t]||{};const pl=(x.players||[]).map(s=>String(s).trim().slice(0,30)).filter(Boolean);
       if(!x.name||pl.length<2)return json(res,400,{error:`Team ${t} needs a name and at least 2 players`});
       T[t]={name:String(x.name).slice(0,30),color:/^#[0-9a-f]{6}$/i.test(x.color)?x.color:'#39ff14',players:pl}}
@@ -118,7 +157,7 @@ http.createServer(async(req,res)=>{
    if(p[3]==='stream')return stream(req,res,m.slug,view(m));
    if(!p[3]&&req.method==='GET')return json(res,200,view(m));
    if(p[3]==='event'&&req.method==='POST'){
-    if(req.headers['x-key']!==m.key)return json(res,403,{error:'Only the organizer can score this match'});
+    if(!isAdmin(req))return json(res,403,{error:'Admin login required to score this match'});
     const b=await body(req);
     if(b.type==='delete'){delete db[m.slug];save();(subs[m.slug]||[]).forEach(r=>r.end());push(m.slug);return json(res,200,{ok:true})}
     if(b.seq!=null&&b.seq!==m.seq)return json(res,409,{error:'Out of sync / duplicate update ignored'});

@@ -31,15 +31,22 @@ input,select,textarea{width:100%;background:#0a1432;color:var(--t);border:1px so
 label{font-size:13px;color:var(--m)}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:640px){.two{grid-template-columns:1fr}}
 .scorer{border:1px solid var(--g);background:#071a14}.cm{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--b)}.cm b{min-width:38px;color:var(--y)}
 .copy{font-size:12px;color:var(--m)}
+
+.who{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--m)}.tag{background:var(--y);color:#220;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:800}
+.auth{max-width:400px;margin:40px auto}.prow{display:flex;gap:8px;align-items:center}.prow input{margin:3px 0}.prow .n{width:24px;text-align:right;color:var(--m);font-size:13px}
+.x{background:#2a1020;color:var(--r);border:0;border-radius:8px;width:40px;height:40px;cursor:pointer;font-size:16px;flex:none}
+tr:hover td{background:#0f1a3a}.card{box-shadow:0 4px 18px #0004}.btn{transition:.15s}.btn:hover{filter:brightness(1.1)}
 </style></head><body>
 <header><a class="logo" href="/" data-l>STREET <b>CRICKET</b> <i>LIVE</i></a>
-<nav id="nav"><a href="/" data-l>Home</a><a href="/live" data-l>Live Matches</a><a href="/history" data-l>Match History</a><a href="/create" data-l>Create Match</a><a href="/admin" data-l>Admin</a></nav></header>
+<nav id="nav"></nav><div class="who" id="who"></div></header>
 <main id="app"></main>
 <script>
 const $=s=>document.querySelector(s),app=$('#app');
 const K=()=>{try{return JSON.parse(localStorage.sc||'{}')}catch{return{}}};
 const ov=b=>(b/6|0)+'.'+b%6,rt=(r,b)=>b?(r*6/b).toFixed(2):'0.00';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const HD=()=>({'Content-Type':'application/json',Authorization:'Bearer '+(localStorage.tok||'')});
+let ME=null;const adm0=()=>ME&&ME.role==='admin';
 let es,ui={tab:'live',ex:'run',wk:false},V=null,LIST=[];
 const sub=(url,fn)=>{es&&es.close();es=new EventSource(url);es.onmessage=e=>fn(JSON.parse(e.data))};
 const go=p=>{history.pushState(0,'',p);route()};
@@ -56,8 +63,10 @@ async function route(){
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')===location.pathname));
  window.scrollTo(0,0);
  if(p[0]==='match')return matchPage(p[1]);
- if(p[0]==='create')return createPage();
- if(p[0]==='admin')return sub('/api/stream',l=>{LIST=l;adminPage()});
+ if(p[0]==='login')return loginPage();
+ if(p[0]==='create'){if(!adm())return;return createPage()}
+ if(p[0]==='stats'){if(!adm())return;return statsPage()}
+ if(p[0]==='admin'){if(!adm())return;return sub('/api/stream',l=>{LIST=l;adminPage()})}
  sub('/api/stream',l=>{LIST=l;p[0]==='live'?livePage():p[0]==='history'?histPage():homePage()});
 }
 function livePage(){const a=LIST.filter(s=>s.state==='live'||s.state==='break');app.innerHTML=`<h2>Live Matches</h2>${a.length?`<div class="grid">${a.map(card).join('')}</div>`:'<div class="card">No live matches right now. <a href="/create" data-l style="color:var(--g)">Create one →</a></div>'}`}
@@ -65,22 +74,28 @@ function histPage(){const a=LIST.filter(s=>s.state==='completed'||s.state==='can
 function homePage(){
  const live=LIST.filter(s=>s.state==='live'||s.state==='break'),f=live[0];
  app.innerHTML=`<div class="hero"><h1>STREET <b>CRICKET</b> <i>LIVE</i></h1><p><small>Ball-by-ball live scores for local street cricket. No login to watch.</small></p>
- <a class="btn" href="/create" data-l>Create Match</a><a class="btn y" href="/live" data-l>Live Matches</a><a class="btn o" href="/history" data-l>Match History</a></div>
+ ${adm0()?'<a class="btn" href="/create" data-l>Create Match</a>':''}<a class="btn y" href="/live" data-l>Live Matches</a><a class="btn o" href="/history" data-l>Match History</a></div>
  ${f?`<div class="board"><span class="bd live">● FEATURED LIVE</span>${card(f).replace('class="card"','class="card" style="background:none;border:0;padding:6px 0"')}</div>`:'<div class="card" style="text-align:center">No live match right now — start one in 30 seconds.</div>'}
  ${sect('Currently Live',live)}${sect('Upcoming',LIST.filter(s=>s.state==='upcoming'))}${sect('Completed',LIST.filter(s=>s.state==='completed').slice(0,6))}`}
 
 function createPage(){
- const tm=t=>`<div class="card"><h3 style="margin-top:0">Team ${t}</h3><label>Team name</label><input id="n${t}" placeholder="Team ${t}"><label>Team colour</label><input id="c${t}" type="color" value="${t==='A'?'#39ff14':'#ffe600'}"><label>Players (one per line, min 2)</label><textarea id="p${t}" rows="8" placeholder="Player 1&#10;Player 2&#10;..."></textarea></div>`;
+ const tm=t=>`<div class="card"><h3 style="margin-top:0">Team ${t}</h3><label>Team name</label><input id="n${t}" placeholder="Team ${t}"><label>Team colour</label><input id="c${t}" type="color" value="${t==='A'?'#39ff14':'#ffe600'}"><label>Players</label><div id="rows${t}"></div><button class="btn o" onclick="addRow('${t}')">+ Add player</button></div>`;
  app.innerHTML=`<h2>Create Match</h2><div class="two">${tm('A')}${tm('B')}</div><div class="card"><div class="two"><div><label>Overs</label><select id="ov">${[5,6,10,15,20].map(o=>`<option>${o}</option>`).join('')}</select>
  <label>Toss won by</label><select id="tw"><option value="A">Team A</option><option value="B">Team B</option></select>
  <label>Elected to</label><select id="dc"><option value="bat">Bat</option><option value="bowl">Bowl</option></select></div>
  <div><label>Location</label><input id="loc" placeholder="Gully Ground, Indiranagar"><label>Organizer name</label><input id="org"><label>Custom URL name (optional)</label><input id="slug" placeholder="street-cricket-final-2026"></div></div>
- <button class="btn" onclick="createMatch()">Create &amp; Start Scoring</button></div>`}
+ <button class="btn" onclick="createMatch()">Create &amp; Start Scoring</button></div>`;
+ ['A','B'].forEach(t=>{addRow(t);addRow(t)})}
+const numRows=t=>[...$('#rows'+t).children].forEach((r,i)=>r.firstChild.textContent=i+1);
+function addRow(t,focus){const d=document.createElement('div');d.className='prow';
+ d.innerHTML='<span class="n"></span><input placeholder="Player name" maxlength="30"><button class="x" title="Remove player" onclick="rmRow(this)">✕</button>';
+ d.querySelector('input').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addRow(t,1)}};
+ $('#rows'+t).appendChild(d);numRows(t);if(focus)d.querySelector('input').focus()}
+function rmRow(b){const box=b.parentNode.parentNode,t=box.id.slice(4);if(box.children.length<=2)return alert('A team needs at least 2 players');b.parentNode.remove();numRows(t)}
 async function createMatch(){
- const T=t=>({name:$('#n'+t).value||'Team '+t,color:$('#c'+t).value,players:$('#p'+t).value.split('\n').map(s=>s.trim()).filter(Boolean)});
- const r=await fetch('/api/matches',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({teamA:T('A'),teamB:T('B'),overs:+$('#ov').value,tossWinner:$('#tw').value,decision:$('#dc').value,location:$('#loc').value,organizer:$('#org').value,slug:$('#slug').value})});
- const d=await r.json();if(!r.ok)return alert(d.error);
- const k=K();k[d.slug]=d.key;localStorage.sc=JSON.stringify(k);go('/match/'+d.slug)}
+ const T=t=>({name:$('#n'+t).value||'Team '+t,color:$('#c'+t).value,players:[...document.querySelectorAll('#rows'+t+' input')].map(i=>i.value.trim()).filter(Boolean)});
+ const r=await fetch('/api/matches',{method:'POST',headers:HD(),body:JSON.stringify({teamA:T('A'),teamB:T('B'),overs:+$('#ov').value,tossWinner:$('#tw').value,decision:$('#dc').value,location:$('#loc').value,organizer:$('#org').value,slug:$('#slug').value})});
+ const d=await r.json();if(!r.ok)return alert(d.error);go('/match/'+d.slug)}
 
 async function matchPage(slug){
  const r=await fetch('/api/matches/'+slug);
@@ -88,12 +103,12 @@ async function matchPage(slug){
  V=await r.json();draw();sub(`/api/matches/${slug}/stream`,v=>{V=v;draw()});
 }
 async function act(b){
- b.seq=V.seq;const r=await fetch(`/api/matches/${V.slug}/event`,{method:'POST',headers:{'Content-Type':'application/json','x-key':K()[V.slug]||''},body:JSON.stringify(b)});
+ b.seq=V.seq;const r=await fetch(`/api/matches/${V.slug}/event`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(localStorage.tok||'')},body:JSON.stringify(b)});
  if(!r.ok&&r.status!==409)alert((await r.json()).error);return r.ok}
 function ball(r){act({type:'ball',k:ui.ex,runs:r});ui.ex='run'}
 function wicket(){act({type:'ball',k:'wkt',how:$('#how').value,out:$('#wo').value,runs:+$('#wr').value});ui.wk=false}
 function draw(){
- const v=V,n=v.inns.length,S=v.inns[n-1],bt=v.teams[S.team],bn=v.teams[S.team==='A'?'B':'A'],key=K()[v.slug];
+ const v=V,n=v.inns.length,S=v.inns[n-1],bt=v.teams[S.team],bn=v.teams[S.team==='A'?'B':'A'],key=adm0();
  const balls=S.balls,left=v.overs*6-balls;
  let chase='';if(S.target)chase=`<div class="stats"><div>Target <b>${S.target}</b></div><div>Need <b>${Math.max(0,S.target-S.runs)}</b> from <b>${left}</b> balls</div><div>RRR <b>${left>0?(Math.max(0,S.target-S.runs)*6/left).toFixed(2):'-'}</b></div></div>`;
  const first=n===2?`<small>${esc(v.teams[v.inns[0].team].name)}: ${v.inns[0].runs}/${v.inns[0].wkts} (${ov(v.inns[0].balls)})</small>`:'';
@@ -134,16 +149,39 @@ function panel(v,S,n){
  return `<div class="card scorer"><b style="color:var(--g)">🎯 Scorer controls</b> <small>(only you see this)</small>${h}<div><button class="btn o" onclick="act({type:'undo'})">↩ Undo last</button></div></div>`;
 }
 const shareLink=()=>{const u=location.origin+'/match/'+V.slug;window.AndroidShare?AndroidShare.share(u):navigator.share?navigator.share({url:u}):navigator.clipboard.writeText(u).then(()=>alert('Link copied'))};
-async function ev(slug,b){const r=await fetch(`/api/matches/${slug}/event`,{method:'POST',headers:{'Content-Type':'application/json','x-key':K()[slug]},body:JSON.stringify(b)});if(!r.ok)alert((await r.json()).error)}
-function adminPage(){
- const k=K(),mine=LIST.filter(s=>k[s.slug]);
- app.innerHTML=`<h2>Organizer Dashboard</h2><p><small>Matches created in this browser (your organizer keys are stored locally).</small></p>
- ${mine.map(s=>`<div class="card">${card(s).replace('<a class="card"','<a style="display:block"')}<a class="btn" href="/match/${s.slug}" data-l>Open / Score</a><button class="btn y" onclick="edit('${s.slug}')">Edit details</button><button class="btn o" onclick="ev('${s.slug}',{type:'cancel'})">${s.state==='cancelled'?'Resume':'Cancel'}</button><button class="btn r" onclick="del('${s.slug}')">Delete</button></div>`).join('')||'<div class="card">No matches yet. <a href="/create" data-l style="color:var(--g)">Create one</a></div>'}`}
+async function ev(slug,b){const r=await fetch(`/api/matches/${slug}/event`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(localStorage.tok||'')},body:JSON.stringify(b)});if(!r.ok)alert((await r.json()).error)}
+async function adminPage(){
+ const ur=await fetch('/api/users',{headers:HD()}),U=ur.ok?await ur.json():[];
+ app.innerHTML=`<h2>Admin Dashboard</h2><a class="btn" href="/create" data-l>+ New Match</a><a class="btn y" href="/stats" data-l>Player Stats</a>
+ ${LIST.map(s=>`<div class="card">${card(s).replace('<a class="card"','<a style="display:block"')}<a class="btn" href="/match/${s.slug}" data-l>Open / Score</a><button class="btn y" onclick="edit('${s.slug}')">Edit details</button><button class="btn o" onclick="ev('${s.slug}',{type:'cancel'})">${s.state==='cancelled'?'Resume':'Cancel'}</button><button class="btn r" onclick="del('${s.slug}')">Delete</button></div>`).join('')||'<div class="card">No matches yet.</div>'}
+ <h2>Registered viewers</h2><div class="card tw"><table><tr><th>Username</th><th></th></tr>${U.map(u=>`<tr><td>${esc(u.name)}</td><td><button class="btn r" style="padding:4px 10px" onclick="delUser('${esc(u.name)}')">Remove</button></td></tr>`).join('')||'<tr><td colspan=2><small>No registered viewers.</small></td></tr>'}</table></div>`}
+async function delUser(n){if(confirm('Remove user '+n+'?')){await fetch('/api/users',{method:'POST',headers:HD(),body:JSON.stringify({username:n})});adminPage()}}
 async function edit(slug){
  const v=await (await fetch('/api/matches/'+slug)).json(),loc=prompt('Location',v.location);if(loc===null)return;const org=prompt('Organizer',v.organizer);if(org===null)return;
  const b={type:'edit',location:loc,organizer:org};
  for(const t of['A','B']){const nm=prompt(`Team ${t} name`,v.teams[t].name);if(nm===null)return;b['name'+t]=nm;const pl=prompt(`Team ${t} players (comma separated; locked once play starts)`,v.teams[t].players.join(', '));if(pl===null)return;b['players'+t]=pl.split(',')}
  ev(slug,b)}
 async function del(slug){if(!confirm('Delete this match permanently?'))return;await ev(slug,{type:'delete'});const k=K();delete k[slug];localStorage.sc=JSON.stringify(k)}
-route();
+// ---- auth, nav, stats ----
+const adm=()=>{if(adm0())return true;go('/login');return false};
+function navDraw(){const a=adm0();
+ $('#nav').innerHTML=[['/','Home'],['/live','Live'],['/history','History'],...(a?[['/create','Create Match'],['/stats','Player Stats'],['/admin','Admin']]:[])].map(([h,t])=>`<a href="${h}" data-l>${t}</a>`).join('');
+ $('#who').innerHTML=ME?`<span>${esc(ME.name)} ${a?'<span class="tag">ADMIN</span>':''}</span><button class="btn o" style="padding:6px 12px" onclick="logout()">Logout</button>`:'<a class="btn" style="padding:6px 14px" href="/login" data-l>Login</a>';
+ document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('on',x.getAttribute('href')===location.pathname))}
+function loginPage(){app.innerHTML=`<div class="card auth"><h2 style="margin-top:0">Login</h2><label>Username</label><input id="lu" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"><button class="btn" onclick="doLogin()">Login</button><button class="btn o" onclick="doReg()">Register as viewer</button><p><small>Admins create and score matches and see player stats. Anyone can watch live scores without logging in.</small></p></div>`}
+async function auth(url){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#lu').value,password:$('#lp').value})});
+ const d=await r.json();if(!r.ok)return alert(d.error);localStorage.tok=d.token;ME=d.user;navDraw();go(adm0()?'/admin':'/')}
+const doLogin=()=>auth('/api/login'),doReg=()=>auth('/api/register');
+function logout(){localStorage.removeItem('tok');ME=null;navDraw();go('/')}
+let ST=[];
+async function statsPage(){const r=await fetch('/api/stats',{headers:HD()});ST=r.ok?await r.json():[];
+ app.innerHTML=`<h2>Player Stats</h2><input id="sq" placeholder="Search player..." oninput="rStats()"><div id="sb"></div>`;rStats()}
+function rStats(){const q=($('#sq').value||'').toLowerCase(),L=ST.filter(p=>p.name.toLowerCase().includes(q)),f=(n,d=1)=>isFinite(n)?n.toFixed(d):'-';
+ const bat=L.filter(p=>p.inn).sort((a,b)=>b.r-a.r),bowl=L.filter(p=>p.ob).sort((a,b)=>b.w-a.w||a.or/a.ob-b.or/b.ob),none='<tr><td colspan=9><small>No data yet</small></td></tr>';
+ $('#sb').innerHTML=`<div class="card tw"><h3 style="margin:0 0 8px">🏏 Batting</h3><table><tr><th>Player</th><th>M</th><th>Inn</th><th>Runs</th><th>HS</th><th>Avg</th><th>SR</th><th>4s</th><th>6s</th></tr>
+ ${bat.map(p=>`<tr><td>${esc(p.name)}<br><small>${esc(p.team)}</small></td><td>${p.m}</td><td>${p.inn}</td><td><b>${p.r}</b></td><td>${p.hs}</td><td>${f(p.r/p.out)}</td><td>${f(p.r*100/p.b)}</td><td>${p.f}</td><td>${p.s}</td></tr>`).join('')||none}</table></div>
+ <div class="card tw"><h3 style="margin:0 0 8px">🎯 Bowling</h3><table><tr><th>Player</th><th>M</th><th>Overs</th><th>Mdn</th><th>Runs</th><th>Wkts</th><th>Econ</th></tr>
+ ${bowl.map(p=>`<tr><td>${esc(p.name)}<br><small>${esc(p.team)}</small></td><td>${p.m}</td><td>${ov(p.ob)}</td><td>${p.mdn}</td><td>${p.or}</td><td><b>${p.w}</b></td><td>${f(p.or*6/p.ob,2)}</td></tr>`).join('')||none}</table></div>`}
+async function init(){if(localStorage.tok){try{ME=await(await fetch('/api/me',{headers:HD()})).json()}catch{}}navDraw();route()}
+init();
 </script></body></html>
