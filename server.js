@@ -67,22 +67,42 @@ function view(m){
  if(state==='completed'){const a=inns[0],b=inns[1],tn=x=>m.teams[x.team].name,pl=(n,u)=>n+' '+u+(n>1?'s':'');
   if(b.runs>=b.target)result=`${tn(b)} won by ${pl(b.maxW-b.wkts,'wicket')}`;
   else if(b.runs<a.runs)result=`${tn(a)} won by ${pl(a.runs-b.runs,'run')}`;else result='Match tied';}
- return{slug:m.slug,tid:m.tid||null,teams:m.teams,overs:m.overs,location:m.location,organizer:m.organizer,toss:m.toss,state,inns,result,potm:m.potm||null,created:m.created,seq:m.seq};
+ return{slug:m.slug,tid:m.tid||null,teams:m.teams,overs:m.overs,location:m.location,organizer:m.organizer,toss:m.toss,state,inns,result,potm:m.potm||null,awards:state==='completed'?awards(m,inns):null,views:m.views||0,created:m.created,seq:m.seq};
 }
-const summary=m=>{const v=view(m);return{slug:v.slug,tid:v.tid,state:v.state,overs:v.overs,location:v.location,result:v.result,created:v.created,
+const summary=m=>{const v=view(m);return{slug:v.slug,tid:v.tid,views:v.views,state:v.state,toss:v.toss?{w:v.teams[v.toss.winner].name,d:v.toss.decision}:null,overs:v.overs,location:v.location,result:v.result,created:v.created,
  teams:{A:{name:v.teams.A.name,color:v.teams.A.color},B:{name:v.teams.B.name,color:v.teams.B.color}},inns:v.inns.map(s=>({team:s.team,runs:s.runs,wkts:s.wkts,balls:s.balls}))}};
 const list=()=>Object.values(db).map(summary).sort((a,b)=>b.created-a.created);
 
+// ---- Awards: best batter, best bowler, auto Man of the Match ----
+function awards(m,inns){const P={};const g=(n,t)=>P[n]||(P[n]={n,team:t,r:0,b:0,f:0,s:0,w:0,rc:0,mdn:0,ob:0});
+ inns.forEach(S=>{const bt=S.team==='A'?'B':'A';
+  Object.entries(S.batters).forEach(([n,b])=>{const p=g(n,m.teams[S.team].name);p.r+=b.r;p.b+=b.b;p.f+=b.f;p.s+=b.s});
+  Object.entries(S.bowlers).forEach(([n,b])=>{const p=g(n,m.teams[bt].name);p.w+=b.w;p.rc+=b.r;p.mdn+=b.m;p.ob+=b.b})});
+ const L=Object.values(P);if(!L.length)return null;const pts=p=>p.r+p.f+2*p.s+25*p.w+10*p.mdn;
+ return{mom:L.slice().sort((a,b)=>pts(b)-pts(a))[0],bat:L.filter(p=>p.b).sort((a,b)=>b.r-a.r||a.b-b.b)[0]||null,bowl:L.filter(p=>p.ob).sort((a,b)=>b.w-a.w||a.rc-b.rc)[0]||null}}
 // ---- Career player stats aggregated across all matches ----
-function stats(){const P={};
+function stats(tid){const P={};
  const g=n=>P[n.toLowerCase()]||(P[n.toLowerCase()]={name:n,team:'',m:0,inn:0,r:0,b:0,f:0,s:0,hs:0,out:0,ob:0,or:0,w:0,mdn:0});
- for(const m of Object.values(db)){if(m.cancelled)continue;const v=view(m);if(!v.inns[0].opened)continue;const seen=new Set();
+ for(const m of Object.values(db)){if(m.cancelled||(tid&&m.tid!==tid))continue;const v=view(m);if(!v.inns[0].opened)continue;const seen=new Set();
   v.inns.forEach(S=>{
    Object.entries(S.batters).forEach(([n,b])=>{const p=g(n);p.team=m.teams[S.team].name;seen.add(n);
     if(b.b>0||b.out){p.inn++;p.r+=b.r;p.b+=b.b;p.f+=b.f;p.s+=b.s;p.hs=Math.max(p.hs,b.r);if(b.out)p.out++}});
    Object.entries(S.bowlers).forEach(([n,b])=>{const p=g(n);seen.add(n);p.ob+=b.b;p.or+=b.r;p.w+=b.w;p.mdn+=b.m})});
   seen.forEach(n=>g(n).m++)}
  return Object.values(P)}
+const statsOK=req=>process.env.STATS_PUBLIC==='true'||isAdmin(req);
+const pres=new Map(),seenV=new Set();
+const online=()=>{const c=Date.now()-45000;for(const[k,v]of pres)if(v.t<c)pres.delete(k);return[...pres.values()]};
+function profile(name){const nm=name.toLowerCase(),log=[];
+ for(const m of Object.values(db)){if(m.cancelled)continue;const v=view(m);
+  v.inns.forEach(S=>{const b=Object.entries(S.batters).find(([n])=>n.toLowerCase()===nm),w=Object.entries(S.bowlers).find(([n])=>n.toLowerCase()===nm);
+   if(b||w)log.push({slug:m.slug,date:m.created,vs:m.teams[b?(S.team==='A'?'B':'A'):S.team].name,bat:b?b[1]:null,bowl:w?w[1]:null})})}
+ const c=stats().find(p=>p.name.toLowerCase()===nm);
+ return(log.length||c)?{name:c?c.name:name,career:c||null,log:log.sort((a,b)=>b.date-a.date)}:null}
+function tstats(t){const ms=Object.values(db).filter(m=>m.tid===t.id&&!m.cancelled).map(m=>[m,view(m)]).filter(([,v])=>v.inns[0].opened);
+ let runs=0,wk=0,f=0,s6=0,hi=null;
+ ms.forEach(([m,v])=>v.inns.forEach(S=>{runs+=S.runs;wk+=S.wkts;Object.values(S.batters).forEach(b=>{f+=b.f;s6+=b.s});if(!hi||S.runs>hi.runs)hi={team:m.teams[S.team].name,runs:S.runs,wkts:S.wkts}}));
+ return{players:stats(t.id),totals:{matches:ms.length,completed:ms.filter(([,v])=>v.state==='completed').length,runs,wkts:wk,fours:f,sixes:s6,highest:hi}}}
 // ---- Tournaments: points table (win 2, tie 1) with net run rate ----
 const tsum=t=>({id:t.id,name:t.name,overs:t.overs,location:t.location,teams:t.teams.map(x=>({name:x.name,color:x.color})),matches:Object.values(db).filter(m=>m.tid===t.id).length});
 function table(t){const R={};t.teams.forEach(x=>R[x.name]={name:x.name,color:x.color,p:0,w:0,l:0,t:0,pts:0,rf:0,bf:0,ra:0,ba:0});
@@ -96,7 +116,9 @@ function apply(m,b){
  const n=m.innings.length-1,I=m.innings[n],S=inn(m,n),need=S.needs,sq=t=>m.teams[t].players;
  const bat=sq(S.team),bowl=sq(S.team==='A'?'B':'A');
  switch(b.type){
-  case'open':if(need!=='open'||b.s===b.n||!bat.includes(b.s)||!bat.includes(b.n))throw'Invalid openers';I.events.push({t:'open',s:b.s,n:b.n});break;
+  case'toss':if(m.innings.length!==1||I.events.length||m.toss)throw'Toss already done';if(!['A','B'].includes(b.winner))throw'Pick the toss winner';
+   {const d=b.decision==='bowl'?'bowl':'bat';m.toss={winner:b.winner,decision:d};I.bat=(d==='bat')===(b.winner==='A')?'A':'B'}break;
+  case'open':if(!m.toss)throw'Do the toss first';if(need!=='open'||b.s===b.n||!bat.includes(b.s)||!bat.includes(b.n))throw'Invalid openers';I.events.push({t:'open',s:b.s,n:b.n});break;
   case'bowler':if(need!=='bowler'||!bowl.includes(b.name))throw'Bowler not allowed now';
    if(bowl.length>1&&b.name===S.prev)throw'Same bowler cannot bowl consecutive overs';I.events.push({t:'bowler',name:b.name});break;
   case'bat':if(need!=='bat'||!bat.includes(b.name)||S.batters[b.name])throw'Invalid batter';I.events.push({t:'bat',name:b.name});break;
@@ -134,20 +156,32 @@ http.createServer(async(req,res)=>{
   if(p[0]==='api'){
    if(p[1]==='stream')return stream(req,res,'*',list());
    if(p[1]==='login'&&req.method==='POST'){const b=await body(req),u=String(b.username||'').trim().toLowerCase(),pw=String(b.password||'');
-    if(eq(u,ADMIN_USER.toLowerCase())&&eq(pw,ADMIN_PASS))return json(res,200,{token:mk(u,'admin'),user:{name:u,role:'admin'}});
-    const x=meta.users[u];if(x&&eq(hash(pw,x.salt),x.hash))return json(res,200,{token:mk(u,'user'),user:{name:u,role:'user'}});
+    const lg=role=>{meta.logins=meta.logins||[];meta.logins.unshift({u,role,t:Date.now()});meta.logins.length=Math.min(meta.logins.length,300);saveMeta();return json(res,200,{token:mk(u,role),user:{name:u,role}})};
+    const isA=eq(u,ADMIN_USER.toLowerCase())&&eq(pw,ADMIN_PASS);
+    if(b.as==='admin')return isA?lg('admin'):json(res,401,{error:'Invalid admin credentials'});
+    if(isA)return json(res,401,{error:'This is the admin account - use the Admin tab'});
+    const x=meta.users[u];if(x&&eq(hash(pw,x.salt),x.hash))return lg('user');
     return json(res,401,{error:'Wrong username or password'})}
    if(p[1]==='register'&&req.method==='POST'){const b=await body(req),u=String(b.username||'').trim().toLowerCase(),pw=String(b.password||'');
     if(!/^[a-z0-9_]{3,20}$/.test(u))return json(res,400,{error:'Username: 3-20 letters, numbers or _'});
     if(pw.length<6)return json(res,400,{error:'Password must be at least 6 characters'});
     if(eq(u,ADMIN_USER.toLowerCase())||meta.users[u])return json(res,400,{error:'Username already taken'});
-    const salt=crypto.randomBytes(8).toString('hex');meta.users[u]={salt,hash:hash(pw,salt),created:Date.now()};saveMeta();
+    const salt=crypto.randomBytes(8).toString('hex');meta.users[u]={salt,hash:hash(pw,salt),created:Date.now()};meta.logins=meta.logins||[];meta.logins.unshift({u,role:'user',t:Date.now()});saveMeta();
     return json(res,201,{token:mk(u,'user'),user:{name:u,role:'user'}})}
    if(p[1]==='me'){const w=who(req);return json(res,200,w?{name:w.u,role:w.role}:null)}
    if(p[1]==='users'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});
     if(req.method==='POST'){const b=await body(req);delete meta.users[String(b.username||'')];saveMeta()}
     return json(res,200,Object.entries(meta.users).map(([n,x])=>({name:n,created:x.created})))}
-   if(p[1]==='stats'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});return json(res,200,stats())}
+   if(p[1]==='stats'){if(!statsOK(req))return json(res,403,{error:'Stats are available to admins'});return json(res,200,stats())}
+   if(p[1]==='players'){if(!statsOK(req))return json(res,403,{error:'Stats are available to admins'});const r=profile(decodeURIComponent(p[2]||''));return r?json(res,200,r):json(res,404,{error:'Player not found'})}
+   if(p[1]==='config')return json(res,200,{statsPublic:process.env.STATS_PUBLIC==='true'});
+   if(p[1]==='ping'&&req.method==='POST'){const b=await body(req),vid=String(b.vid||'').slice(0,40),pa=String(b.path||'/').slice(0,100);if(!vid)return json(res,400,{error:'vid'});
+    const w=who(req),old=pres.get(vid);pres.set(vid,{name:w?w.u:null,role:w?w.role:'guest',path:pa,t:Date.now(),since:old&&old.path===pa?old.since:Date.now()});
+    const on=online(),mm=pa.match(/^\/match\/([^\/]+)/),m=mm&&db[mm[1]];let views=0,watching=0;
+    if(m){const k=vid+'|'+m.slug;if(!seenV.has(k)){seenV.add(k);m.views=(m.views||0)+1;save()}views=m.views||0;watching=on.filter(x=>x.path===pa).length}
+    return json(res,200,{views,watching,online:on.length})}
+   if(p[1]==='activity'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});
+    return json(res,200,{online:online().map(x=>({name:x.name,role:x.role,path:x.path,since:x.since})),logins:(meta.logins||[]).slice(0,100),registered:Object.keys(meta.users).length})}
    if(p[1]==='tournaments'){
     if(!p[2]){
      if(req.method==='GET')return json(res,200,Object.values(meta.tourneys).map(tsum).reverse());
@@ -164,8 +198,15 @@ http.createServer(async(req,res)=>{
       saveMeta();return json(res,201,{id})}
     }
     const t=meta.tourneys[p[2]];if(!t)return json(res,404,{error:'Tournament not found'});
+    if(p[3]==='fixtures'&&req.method==='POST'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});
+     const ex=new Set(Object.values(db).filter(m=>m.tid===t.id).map(m=>[m.teams.A.name,m.teams.B.name].sort().join('|')));let n=0,last;
+     for(let i=0;i<t.teams.length;i++)for(let j=i+1;j<t.teams.length;j++){const a=t.teams[i],b=t.teams[j];if(ex.has([a.name,b.name].sort().join('|')))continue;
+      let slug=slugify(`${t.id}-${a.name}-vs-${b.name}`);if(db[slug])slug+='-'+crypto.randomBytes(2).toString('hex');
+      db[slug]={slug,key:'',tid:t.id,teams:{A:Object.assign({},a),B:Object.assign({},b)},overs:t.overs,location:t.location,organizer:t.name,toss:null,innings:[{bat:'A',events:[]}],seq:0,created:Date.now()+n};n++;last=slug}
+     if(n){save();push(last)}return json(res,200,{created:n})}
     if(p[3]==='delete'&&req.method==='POST'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});delete meta.tourneys[t.id];saveMeta();return json(res,200,{ok:true})}
-    return json(res,200,Object.assign({},t,{table:table(t),matches:Object.values(db).filter(m=>m.tid===t.id).map(summary).sort((a,b)=>b.created-a.created)}))}
+    if(p[3]==='stats'){if(!statsOK(req))return json(res,403,{error:'Stats are available to admins'});return json(res,200,tstats(t))}
+    return json(res,200,Object.assign({},t,{table:table(t),matches:Object.values(db).filter(m=>m.tid===t.id).map(summary).sort((a,b)=>a.created-b.created)}))}
    if(p[1]!=='matches')return json(res,404,{error:'Not found'});
    if(!p[2]){
     if(req.method==='GET')return json(res,200,list());
@@ -178,7 +219,7 @@ http.createServer(async(req,res)=>{
      const win=b.tossWinner==='B'?'B':'A',bat=(b.decision==='bowl')===(win==='A')?'B':'A';
      const key=crypto.randomBytes(8).toString('hex');
      db[slug]={slug,key,tid:(b.tid&&meta.tourneys[b.tid])?b.tid:undefined,teams:T,overs,location:String(b.location||'Local Ground').slice(0,80),organizer:String(b.organizer||'Organizer').slice(0,60),
-      toss:{winner:win,decision:b.decision==='bowl'?'bowl':'bat'},innings:[{bat,events:[]}],seq:0,created:Date.now()};
+      toss:(b.tossWinner==='A'||b.tossWinner==='B')?{winner:win,decision:b.decision==='bowl'?'bowl':'bat'}:null,innings:[{bat,events:[]}],seq:0,created:Date.now()};
      save();push(slug);return json(res,201,{slug,key});}
    }
    const m=db[p[2]];if(!m)return json(res,404,{error:'Match not found'});

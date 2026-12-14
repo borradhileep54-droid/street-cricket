@@ -1,216 +1,256 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>STREET CRICKET LIVE</title><meta name="description" content="Live street cricket scores, ball by ball, shareable with anyone.">
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070b18">
+<title>SCL - Street Cricket Live</title><meta name="description" content="Live street cricket scores, tournaments and player stats.">
 <style>
-:root{--bg:#070c1a;--card:#0e1730;--c2:#14204a;--g:#39ff14;--y:#ffe600;--t:#e8eeff;--m:#8b98c4;--r:#ff4d4d;--b:#1d2a55}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(1100px 450px at 50% -120px,#13245a,transparent),var(--bg);color:var(--t);font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
-a{color:inherit;text-decoration:none}small{color:var(--m)}h2{margin:26px 0 10px;font-size:18px;border-left:4px solid var(--g);padding-left:10px}
-header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:#050914;border-bottom:1px solid var(--b);position:sticky;top:0;z-index:5;flex-wrap:wrap}
-.logo{font-weight:900;letter-spacing:1px;font-size:20px}.logo b{color:var(--g)}.logo i{color:var(--y);font-style:normal}
-nav{display:flex;gap:4px;flex-wrap:wrap}nav a{padding:6px 12px;border-radius:20px;color:var(--m)}nav a.on,nav a:hover{background:var(--c2);color:var(--t)}
-main{max-width:1050px;margin:auto;padding:18px}
-.btn{background:var(--g);color:#031;border:0;border-radius:10px;padding:10px 18px;font-weight:800;cursor:pointer;font-size:15px;display:inline-block;margin:3px}
-.btn.y{background:var(--y)}.btn.o{background:transparent;color:var(--t);border:1px solid #33437a}.btn.r{background:var(--r);color:#fff}.btn:active{transform:scale(.96)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
-.card{background:var(--card);border:1px solid var(--b);border-radius:14px;padding:14px;display:block;transition:.2s;margin-bottom:12px}.grid .card{margin:0}
-a.card:hover{transform:translateY(-3px);border-color:var(--g)}
+:root{--bg:#0b1020;--card:#131b34;--c2:#1b2546;--t:#eaf0ff;--m:#93a0c8;--b:#25315f;--g:#39ff14;--y:#ffe600;--r:#ff4d4d;--on:#031;--top:#070b18}
+[data-theme=light]{--bg:#f2f5fb;--card:#fff;--c2:#e7ecf8;--t:#0d1530;--m:#5a6688;--b:#d5dcee;--g:#0a8f3a;--y:#b07c00;--r:#d92d2d;--on:#fff;--top:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui,'Segoe UI',Roboto,sans-serif}
+a{color:inherit;text-decoration:none}small{color:var(--m)}h2{margin:22px 0 10px;font-size:19px}h3{margin:0 0 8px}
+#top{position:fixed;top:0;left:0;right:0;height:56px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--top);border-bottom:1px solid var(--b);z-index:30}
+.ib{background:var(--c2);color:var(--t);border:0;border-radius:10px;width:40px;height:40px;font-size:19px;cursor:pointer}
+.lg2{font-weight:900;letter-spacing:1px;font-size:18px}.lg2 b{color:var(--g)}.sp{flex:1}
+#side{position:fixed;top:0;bottom:0;left:0;width:272px;background:var(--top);border-right:1px solid var(--b);transform:translateX(-100%);transition:transform .25s;z-index:40;display:flex;flex-direction:column;overflow-y:auto}
+#side.open{transform:none}#ov{position:fixed;inset:0;background:#0009;opacity:0;pointer-events:none;transition:.25s;z-index:35}#ov.on{opacity:1;pointer-events:auto}
+.sh{padding:18px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--b)}
+.mark{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--g),var(--y));color:#031;display:grid;place-items:center;font-weight:900;font-size:17px;letter-spacing:1px}
+#menu{padding:10px;flex:1}.mi{display:block;padding:12px 14px;border-radius:12px;margin-bottom:2px;font-weight:600;color:var(--m)}.mi:hover{background:var(--c2)}.mi.on{background:var(--g);color:var(--on)}
+.sf{padding:12px;border-top:1px solid var(--b);display:grid;gap:10px}.me{display:flex;align-items:center;gap:10px}.av{width:38px;height:38px;border-radius:50%;background:var(--y);color:#220;display:grid;place-items:center;font-weight:900}
+main{max-width:1000px;margin:auto;padding:70px 14px 40px}
+@media(min-width:960px){#side{transform:none}#top{left:272px}main{margin:0 0 0 272px;max-width:1150px;padding:76px 26px 40px}#mb,#ov{display:none}}
+.btn{background:var(--g);color:var(--on);border:0;border-radius:10px;padding:10px 18px;font-weight:800;cursor:pointer;font-size:15px;display:inline-block;margin:3px;text-align:center}
+.btn.y{background:var(--y);color:#220}.btn.o{background:transparent;color:var(--t);border:1px solid var(--b)}.btn.r{background:var(--r);color:#fff}.btn:active{transform:scale(.96)}.btn.w{width:100%;margin:3px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--b);border-radius:16px;padding:14px;display:block;margin-bottom:12px;box-shadow:0 2px 14px #0002}.grid .card{margin:0}a.card:hover{border-color:var(--g)}
 .tr{display:flex;justify-content:space-between;padding:5px 0;font-size:16px}.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px}
-.res{color:var(--y);font-weight:600;margin-top:6px;min-height:18px}
-.bd{font-size:11px;font-weight:800;padding:3px 8px;border-radius:12px;background:#33437a}.bd.live{background:var(--r);animation:p 1.4s infinite}.bd.completed{background:#1f7a3a}.bd.break{background:#a07a00}
+.res{color:var(--y);font-weight:700;margin-top:6px;min-height:18px}
+.bd{font-size:11px;font-weight:800;padding:3px 9px;border-radius:12px;background:var(--c2);color:var(--m)}.bd.live{background:var(--r);color:#fff;animation:p 1.4s infinite}.bd.completed{background:#1f7a3a;color:#fff}.bd.break{background:#a07a00;color:#fff}
 @keyframes p{50%{opacity:.55}}
-.hero{text-align:center;padding:26px 10px 8px}.hero h1{font-size:clamp(30px,6vw,52px);margin:0;font-weight:900;letter-spacing:2px}.hero h1 b{color:var(--g)}.hero h1 i{color:var(--y);font-style:normal}
-.board{background:linear-gradient(135deg,#0b1a44,#050a1c);border:1px solid #2a3c80;border-radius:18px;padding:20px;box-shadow:0 0 40px #39ff1415;margin-bottom:14px}
-.big{font-size:clamp(46px,11vw,84px);font-weight:900;color:var(--g);line-height:1;letter-spacing:-1px}.big small{font-size:.35em;color:var(--y);font-weight:700}
-.stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px}.stats div{background:#0a1432;border-radius:10px;padding:6px 12px}.stats b{color:var(--y)}
+.hero{border-radius:20px;padding:22px 18px;background:linear-gradient(135deg,var(--c2),var(--card));border:1px solid var(--b);margin-bottom:14px}.hero h1{margin:0 0 4px;font-size:clamp(24px,6vw,38px)}.hero h1 b{color:var(--g)}
+.board{background:linear-gradient(135deg,var(--c2),var(--card));border:1px solid var(--b);border-radius:20px;padding:18px;margin-bottom:12px}
+.big{white-space:nowrap;font-size:clamp(36px,11vw,72px);font-weight:900;color:var(--g);line-height:1}.big small{font-size:.32em;color:var(--y);font-weight:700}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.stats div{background:var(--bg);border-radius:10px;padding:6px 12px}.stats b{color:var(--y)}
 .balls{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.bl{min-width:34px;height:34px;border-radius:50%;background:var(--c2);display:grid;place-items:center;font-weight:800;font-size:13px;padding:0 4px}
-.bl.W{background:var(--r)}.bl.f{background:#1d8cff}.bl.s{background:var(--g);color:#031}.bl.x{background:var(--y);color:#220}
-.tabs{display:flex;gap:6px;margin:14px 0;overflow:auto}.pill{background:var(--c2);color:var(--t);border:0;padding:8px 16px;border-radius:20px;cursor:pointer;font-weight:700}.pill.on{background:var(--g);color:#031}
-table{width:100%;border-collapse:collapse}th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--b)}th{color:var(--m);font-size:12px}th:first-child,td:first-child{text-align:left}
-.tw{overflow-x:auto}
-.runs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0}.rb{aspect-ratio:1;border-radius:14px;border:0;background:var(--c2);color:var(--t);font-size:22px;font-weight:900;cursor:pointer}.rb:active{transform:scale(.9)}.rb.r4{background:#1d8cff}.rb.r6{background:var(--g);color:#031}
-input,select,textarea{width:100%;background:#0a1432;color:var(--t);border:1px solid #33437a;border-radius:8px;padding:9px;font:inherit;margin:3px 0 10px}input[type=color]{height:40px;padding:2px}
+.bl.W{background:var(--r);color:#fff}.bl.f{background:#1d8cff;color:#fff}.bl.s{background:var(--g);color:var(--on)}.bl.x{background:var(--y);color:#220}
+.tabs{display:flex;gap:6px;margin:12px 0;overflow-x:auto;padding-bottom:2px}.pill{background:var(--c2);color:var(--t);border:0;padding:8px 16px;border-radius:20px;cursor:pointer;font-weight:700;white-space:nowrap}.pill.on{background:var(--g);color:var(--on)}
+table{width:100%;border-collapse:collapse}th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--b)}th{color:var(--m);font-size:12px}th:first-child,td:first-child{text-align:left}tr:hover td{background:var(--c2)}.tw{overflow-x:auto}
+.runs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0}.rb{aspect-ratio:1;border-radius:14px;border:0;background:var(--c2);color:var(--t);font-size:22px;font-weight:900;cursor:pointer}.rb:active{transform:scale(.9)}.rb.r4{background:#1d8cff;color:#fff}.rb.r6{background:var(--g);color:var(--on)}
+input,select,textarea{width:100%;background:var(--bg);color:var(--t);border:1px solid var(--b);border-radius:10px;padding:10px;font:inherit;margin:3px 0 10px}input[type=color]{height:42px;padding:2px}
 label{font-size:13px;color:var(--m)}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:640px){.two{grid-template-columns:1fr}}
-.scorer{border:1px solid var(--g);background:#071a14}.cm{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--b)}.cm b{min-width:38px;color:var(--y)}
-.copy{font-size:12px;color:var(--m)}
-
-.who{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--m)}.tag{background:var(--y);color:#220;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:800}
-.auth{max-width:400px;margin:40px auto}.prow{display:flex;gap:8px;align-items:center}.prow input{margin:3px 0}.prow .n{width:24px;text-align:right;color:var(--m);font-size:13px}
-.x{background:#2a1020;color:var(--r);border:0;border-radius:8px;width:40px;height:40px;cursor:pointer;font-size:16px;flex:none}
-tr:hover td{background:#0f1a3a}.card{box-shadow:0 4px 18px #0004}.btn{transition:.15s}.btn:hover{filter:brightness(1.1)}
+.scorer{border:1.5px solid var(--g)}.cm{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--b);align-items:center}.cm b{min-width:38px;color:var(--y)}
+.prow{display:flex;gap:8px;align-items:center}.prow input{margin:3px 0}.prow .n{width:24px;text-align:right;color:var(--m);font-size:13px}
+.x{background:var(--c2);color:var(--r);border:0;border-radius:10px;width:40px;height:40px;cursor:pointer;font-size:16px;flex:none}
+.auth{max-width:420px;margin:20px auto}.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--c2);border-radius:12px;padding:4px;margin-bottom:14px}.seg button{border:0;background:none;color:var(--m);padding:10px;border-radius:9px;font-weight:800;cursor:pointer}.seg button.on{background:var(--g);color:var(--on)}
+.toss{display:flex;gap:12px;align-items:center;background:linear-gradient(90deg,var(--c2),var(--card));border:1px solid var(--b);border-radius:16px;padding:12px 14px;margin-bottom:12px}
+.coin{font-size:34px;animation:flip 2.5s ease-in-out 1}@keyframes flip{0%{transform:rotateY(0)}100%{transform:rotateY(1080deg)}}
+.al{background:var(--c2);border-radius:14px;padding:12px;text-align:center}.al b{display:block;font-size:18px;color:var(--g);margin:2px 0}.al.gold{border:1.5px solid var(--y)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px;margin-bottom:12px}.tile{background:var(--card);border:1px solid var(--b);border-radius:14px;padding:10px;text-align:center}.tile b{display:block;font-size:22px;color:var(--g)}
+#splash{position:fixed;inset:0;background:#070b18;z-index:100;display:grid;place-items:center;transition:opacity .5s}#splash.hide{opacity:0;pointer-events:none}
+.sl{text-align:center;color:#9fb0e0}.lgo{position:relative;width:150px;height:150px;display:grid;place-items:center;margin:0 auto 16px}
+.lgo:before{content:'';position:absolute;inset:0;border-radius:50%;border:4px solid transparent;border-top-color:#39ff14;border-right-color:#ffe600;animation:spin 1.1s linear infinite}
+.lgo span{font-size:50px;font-weight:900;color:#fff;letter-spacing:4px;animation:pop .9s ease both}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes pop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
 </style></head><body>
-<header><a class="logo" href="/" data-l>STREET <b>CRICKET</b> <i>LIVE</i></a>
-<nav id="nav"></nav><div class="who" id="who"></div></header>
+<div id="splash"><div class="sl"><div class="lgo"><span>SCL</span></div><small style="letter-spacing:3px">STREET CRICKET LIVE</small></div></div>
+<div id="top"><button class="ib" id="mb" onclick="openMenu()">☰</button><span class="lg2">SCL <b>LIVE</b></span><span class="sp"></span><small id="onl"></small><button class="ib" id="tb" onclick="toggleTheme()">☀️</button></div>
+<div id="ov" onclick="closeMenu()"></div>
+<aside id="side"><div class="sh"><div class="mark">SCL</div><div><b>Street Cricket</b><br><small>Live scores</small></div></div><nav id="menu"></nav><div class="sf" id="who"></div></aside>
 <main id="app"></main>
 <script>
 const $=s=>document.querySelector(s),app=$('#app');
-const K=()=>{try{return JSON.parse(localStorage.sc||'{}')}catch{return{}}};
-const ov=b=>(b/6|0)+'.'+b%6,rt=(r,b)=>b?(r*6/b).toFixed(2):'0.00';
+const ov=b=>(b/6|0)+'.'+b%6,rt=(r,b)=>b?(r*6/b).toFixed(2):'0.00',f1=(n,d=1)=>isFinite(n)?n.toFixed(d):'-';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const HD=()=>({'Content-Type':'application/json',Authorization:'Bearer '+(localStorage.tok||'')});
-let ME=null;const adm0=()=>ME&&ME.role==='admin';
-let es,ui={tab:'live',ex:'run',wk:false},V=null,LIST=[];
+const vid=localStorage.vid||(localStorage.vid=Math.random().toString(36).slice(2)+Date.now().toString(36));
+let ME=null,CFG={},es,TM,V=null,LIST=[],TD=null,ST=[],LT='user',PG={views:0,watching:0,online:1},TN=0,ui={tab:'live',ex:'run',wk:false,tt:'points'};
+const adm0=()=>ME&&ME.role==='admin',canStats=()=>adm0()||CFG.statsPublic;
 const sub=(url,fn)=>{es&&es.close();es=new EventSource(url);es.onmessage=e=>fn(JSON.parse(e.data))};
 const go=p=>{history.pushState(0,'',p);route()};
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-l]');if(a){e.preventDefault();go(a.getAttribute('href'))}});
 onpopstate=()=>route();
+function openMenu(){$('#side').classList.add('open');$('#ov').classList.add('on')}
+function closeMenu(){$('#side').classList.remove('open');$('#ov').classList.remove('on')}
+function setTheme(t){document.documentElement.dataset.theme=t;localStorage.theme=t;$('#tb').textContent=t==='dark'?'☀️':'🌙';$('meta[name=theme-color]').content=t==='dark'?'#070b18':'#ffffff'}
+const toggleTheme=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+setTheme(localStorage.theme||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'));
+setTimeout(()=>{$('#splash').classList.add('hide');setTimeout(()=>$('#splash').remove(),600)},1800);
+function navDraw(){const a=adm0(),pa=location.pathname;
+ const it=[['/','🏠','Home'],['/live','🔴','Live Matches'],['/history','📜','Match History'],['/tournaments','🏆','Tournaments'],...(canStats()?[['/stats','📊','Player Stats']]:[]),...(a?[['/create','➕','Create Match'],['/tournament/new','🏅','Create Tournament'],['/activity','👥','Activity'],['/admin','⚙️','Admin']]:[])];
+ $('#menu').innerHTML=it.map(([h,i,t])=>`<a class="mi ${pa===h||(h==='/tournaments'&&/^\/tournament\/(?!new)/.test(pa))?'on':''}" href="${h}" data-l>${i} ${t}</a>`).join('');
+ $('#who').innerHTML='<button class="btn o w" onclick="toggleTheme()">🌓 Dark / Light mode</button>'+(ME?`<div class="me"><div class="av">${esc(ME.name[0]||'?').toUpperCase()}</div><div><b>${esc(ME.name)}</b><br><small>${a?'Admin':'Viewer'}</small></div></div><button class="btn o w" onclick="logout()">Logout</button>`:'<a class="btn w" href="/login" data-l>Login</a>')}
+async function ping(){try{PG=await(await fetch('/api/ping',{method:'POST',headers:HD(),body:JSON.stringify({vid,path:location.pathname})})).json();showPing()}catch{}}
+function showPing(){const o=$('#onl');if(o)o.textContent='🟢 '+(PG.online||1)+' online';const w=$('#vw');if(w)w.innerHTML=`👁 ${PG.views} view${PG.views==1?'':'s'} · 🟢 ${PG.watching} watching`}
+setInterval(ping,15000);
+
 const sc=(s,t)=>{const i=s.inns.find(x=>x.team===t);return i?`<b>${i.runs}/${i.wkts}</b> <small>(${ov(i.balls)})</small>`:'<small>Yet to bat</small>'};
 const badge=s=>`<span class="bd ${s.state}">${s.state==='live'?'● LIVE':s.state.toUpperCase()}</span>`;
-const card=s=>`<a class="card" href="/match/${s.slug}" data-l>${badge(s)} <small>${esc(s.location)} · ${s.overs} ov</small>${['A','B'].map(t=>`<div class="tr"><span><i class="dot" style="background:${s.teams[t].color}"></i>${esc(s.teams[t].name)}</span><span>${sc(s,t)}</span></div>`).join('')}<div class="res">${esc(s.result||(s.state==='upcoming'?'Match starting soon':s.state==='break'?'Innings break':''))}</div></a>`;
-const sect=(t,a)=>a.length?`<h2>${t}</h2><div class="grid">${a.map(card).join('')}</div>`:'';
+const card=s=>`<a class="card" href="/match/${s.slug}" data-l>${badge(s)} <small>${esc(s.location)} · ${s.overs} ov · 👁 ${s.views||0}</small>${['A','B'].map(t=>`<div class="tr"><span><i class="dot" style="background:${s.teams[t].color}"></i>${esc(s.teams[t].name)}</span><span>${sc(s,t)}</span></div>`).join('')}<div class="res">${esc(s.result||(s.state==='upcoming'?(s.toss?'Toss: '+s.toss.w+' chose to '+s.toss.d:'Toss pending'):s.state==='break'?'Innings break':''))}</div></a>`;
+const grid=a=>a.length?`<div class="grid">${a.map(card).join('')}</div>`:'';
+const sect=(t,a)=>a.length?`<h2>${t}</h2>${grid(a)}`:'';
 const tag=t=>`<span class="bl ${t==='W'?'W':t==='4'?'f':t==='6'?'s':/Wd|Nb/.test(t)?'x':''}">${t}</span>`;
+const lock=()=>`<div class="card">🔒 Stats are available to admins.<br><a class="btn" href="/login" data-l>Admin login</a></div>`;
+const pl=n=>`<a href="/player/${encodeURIComponent(n)}" data-l style="color:var(--g);font-weight:700">${esc(n)}</a>`;
 
 async function route(){
- es&&es.close();es=null;V=null;const p=location.pathname.split('/').filter(Boolean);
- document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')===location.pathname));
- window.scrollTo(0,0);
- if(p[0]==='match')return matchPage(p[1]);
- if(p[0]==='tournaments')return tList();
- if(p[0]==='tournament'){if(p[1]==='new'){if(!adm())return;return tNew()}return tPage(p[1])}
- if(p[0]==='login')return loginPage();
- if(p[0]==='create'){if(!adm())return;return createPage()}
- if(p[0]==='stats'){if(!adm())return;return statsPage()}
- if(p[0]==='admin'){if(!adm())return;return sub('/api/stream',l=>{LIST=l;adminPage()})}
- sub('/api/stream',l=>{LIST=l;p[0]==='live'?livePage():p[0]==='history'?histPage():homePage()});
+ es&&es.close();es=null;V=null;clearInterval(TM);closeMenu();
+ const p=location.pathname.split('/').filter(Boolean),P=p[0]||'home';navDraw();window.scrollTo(0,0);ping();
+ if(P==='match')return matchPage(p[1]);
+ if(P==='tournaments')return tList();
+ if(P==='tournament'){if(p[1]==='new'){if(!adm())return;return tNew()}return tPage(p[1])}
+ if(P==='login')return loginPage();
+ if(P==='create'){if(!adm())return;return createPage()}
+ if(P==='stats')return statsPage();
+ if(P==='player')return playerPage(decodeURIComponent(p[1]||''));
+ if(P==='activity'){if(!adm())return;return actPage()}
+ if(P==='admin'){if(!adm())return;return sub('/api/stream',l=>{LIST=l;adminPage()})}
+ sub('/api/stream',l=>{LIST=l;P==='live'?livePage():P==='history'?histPage():homePage()});
 }
-function livePage(){const a=LIST.filter(s=>s.state==='live'||s.state==='break');app.innerHTML=`<h2>Live Matches</h2>${a.length?`<div class="grid">${a.map(card).join('')}</div>`:'<div class="card">No live matches right now. <a href="/create" data-l style="color:var(--g)">Create one →</a></div>'}`}
-function histPage(){const a=LIST.filter(s=>s.state==='completed'||s.state==='cancelled');app.innerHTML=`<h2>Match History</h2>${a.length?`<div class="grid">${a.map(card).join('')}</div>`:'<div class="card">No completed matches yet.</div>'}`}
-function homePage(){
- const live=LIST.filter(s=>s.state==='live'||s.state==='break'),f=live[0];
- app.innerHTML=`<div class="hero"><h1>STREET <b>CRICKET</b> <i>LIVE</i></h1><p><small>Ball-by-ball live scores for local street cricket. No login to watch.</small></p>
- ${adm0()?'<a class="btn" href="/create" data-l>Create Match</a>':''}<a class="btn y" href="/live" data-l>Live Matches</a><a class="btn o" href="/history" data-l>Match History</a><a class="btn o" href="/tournaments" data-l>Tournaments</a></div>
- ${f?`<div class="board"><span class="bd live">● FEATURED LIVE</span>${card(f).replace('class="card"','class="card" style="background:none;border:0;padding:6px 0"')}</div>`:'<div class="card" style="text-align:center">No live match right now — start one in 30 seconds.</div>'}
- ${sect('Currently Live',live)}${sect('Upcoming',LIST.filter(s=>s.state==='upcoming'))}${sect('Completed',LIST.filter(s=>s.state==='completed').slice(0,6))}`}
+const adm=()=>{if(adm0())return true;go('/login');return false};
+function livePage(){const a=LIST.filter(s=>s.state==='live'||s.state==='break');app.innerHTML=`<h2>🔴 Live Matches</h2>${a.length?grid(a):'<div class="card">No live matches right now.</div>'}`}
+function histPage(){const a=LIST.filter(s=>s.state==='completed'||s.state==='cancelled');app.innerHTML=`<h2>📜 Match History</h2>${a.length?grid(a):'<div class="card">No completed matches yet.</div>'}`}
+function homePage(){const live=LIST.filter(s=>s.state==='live'||s.state==='break');
+ app.innerHTML=`<div class="hero"><h1>STREET <b>CRICKET</b> LIVE</h1><small>Ball-by-ball scores, tournaments and player stats. No login needed to watch.</small><div style="margin-top:12px"><a class="btn" href="/live" data-l>Live Matches</a><a class="btn y" href="/tournaments" data-l>Tournaments</a>${adm0()?'<a class="btn o" href="/create" data-l>Create Match</a>':''}</div></div>
+ ${sect('🔴 Live now',live)||'<div class="card">No live match right now.</div>'}${sect('⏳ Upcoming',LIST.filter(s=>s.state==='upcoming'))}${sect('✅ Recent results',LIST.filter(s=>s.state==='completed').slice(0,6))}`}
 
+// ---------- login ----------
+function loginPage(){app.innerHTML=`<div class="card auth"><div class="seg"><button class="${LT==='user'?'on':''}" onclick="LT='user';loginPage()">👤 User</button><button class="${LT==='admin'?'on':''}" onclick="LT='admin';loginPage()">🔐 Admin</button></div>
+ <h2 style="margin-top:0">${LT==='admin'?'Admin login':'User login'}</h2><label>Username</label><input id="lu" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+ <button class="btn w" onclick="doLogin()">Login</button>${LT==='user'?'<button class="btn o w" onclick="doReg()">Create viewer account</button>':''}
+ <p><small>${LT==='admin'?'Admins create and score matches, run tournaments and see stats.':'Viewers can follow every match live. No account is needed just to watch.'}</small></p></div>`}
+async function auth(url,as){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#lu').value,password:$('#lp').value,as})});
+ const d=await r.json();if(!r.ok)return alert(d.error);localStorage.tok=d.token;ME=d.user;go(adm0()?'/admin':'/')}
+const doLogin=()=>auth('/api/login',LT),doReg=()=>auth('/api/register');
+function logout(){localStorage.removeItem('tok');ME=null;go('/')}
+
+// ---------- create match ----------
 function createPage(){
- const tm=t=>`<div class="card"><h3 style="margin-top:0">Team ${t}</h3><label>Team name</label><input id="n${t}" placeholder="Team ${t}"><label>Team colour</label><input id="c${t}" type="color" value="${t==='A'?'#39ff14':'#ffe600'}"><label>Players</label><div id="rows${t}"></div><button class="btn o" onclick="addRow('${t}')">+ Add player</button></div>`;
- app.innerHTML=`<h2>Create Match</h2><div class="two">${tm('A')}${tm('B')}</div><div class="card"><div class="two"><div><label>Overs</label><select id="ov">${[5,6,7,8,10,15,20].map(o=>`<option>${o}</option>`).join('')}</select>
- <label>Toss won by</label><select id="tw"><option value="A">Team A</option><option value="B">Team B</option></select>
- <label>Elected to</label><select id="dc"><option value="bat">Bat</option><option value="bowl">Bowl</option></select></div>
- <div><label>Location</label><input id="loc" placeholder="Gully Ground, Indiranagar"><label>Organizer name</label><input id="org"><label>Custom URL name (optional)</label><input id="slug" placeholder="street-cricket-final-2026"></div></div>
- <button class="btn" onclick="createMatch()">Create &amp; Start Scoring</button></div>`;
- ['A','B'].forEach(t=>{addRow(t);addRow(t)})}
+ const tm=t=>`<div class="card"><h3>Team ${t}</h3><label>Team name</label><input id="n${t}" placeholder="Team ${t}"><label>Team colour</label><input id="c${t}" type="color" value="${t==='A'?'#39ff14':'#ffe600'}"><label>Players</label><div id="rows${t}"></div><button class="btn o" onclick="addRow('${t}')">+ Add player</button></div>`;
+ app.innerHTML=`<h2>➕ Create Match</h2><div class="two">${tm('A')}${tm('B')}</div><div class="card"><div class="two"><div><label>Overs</label><select id="ov">${[5,6,7,8,10,15,20].map(o=>`<option>${o}</option>`).join('')}</select>
+ <label>Toss won by</label><select id="tw"><option value="A">Team A</option><option value="B">Team B</option></select><label>Elected to</label><select id="dc"><option value="bat">Bat</option><option value="bowl">Bowl</option></select></div>
+ <div><label>Location</label><input id="loc" placeholder="Gully Ground"><label>Organizer name</label><input id="org"><label>Custom URL name (optional)</label><input id="slug" placeholder="street-cricket-final-2026"></div></div>
+ <button class="btn" onclick="createMatch()">Create &amp; Start Scoring</button></div>`;['A','B'].forEach(t=>{addRow(t);addRow(t)})}
 const numRows=t=>[...$('#rows'+t).children].forEach((r,i)=>r.firstChild.textContent=i+1);
 function addRow(t,focus){const d=document.createElement('div');d.className='prow';
  d.innerHTML='<span class="n"></span><input placeholder="Player name" maxlength="30"><button class="x" title="Remove player" onclick="rmRow(this)">✕</button>';
- d.querySelector('input').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addRow(t,1)}};
- $('#rows'+t).appendChild(d);numRows(t);if(focus)d.querySelector('input').focus()}
+ d.querySelector('input').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addRow(t,1)}};$('#rows'+t).appendChild(d);numRows(t);if(focus)d.querySelector('input').focus()}
 function rmRow(b){const box=b.parentNode.parentNode,t=box.id.slice(4);if(box.children.length<=2)return alert('A team needs at least 2 players');b.parentNode.remove();numRows(t)}
-async function createMatch(){
- const T=t=>({name:$('#n'+t).value||'Team '+t,color:$('#c'+t).value,players:[...document.querySelectorAll('#rows'+t+' input')].map(i=>i.value.trim()).filter(Boolean)});
+async function createMatch(){const T=t=>({name:$('#n'+t).value||'Team '+t,color:$('#c'+t).value,players:[...document.querySelectorAll('#rows'+t+' input')].map(i=>i.value.trim()).filter(Boolean)});
  const r=await fetch('/api/matches',{method:'POST',headers:HD(),body:JSON.stringify({teamA:T('A'),teamB:T('B'),overs:+$('#ov').value,tossWinner:$('#tw').value,decision:$('#dc').value,location:$('#loc').value,organizer:$('#org').value,slug:$('#slug').value})});
  const d=await r.json();if(!r.ok)return alert(d.error);go('/match/'+d.slug)}
 
-async function matchPage(slug){
- const r=await fetch('/api/matches/'+slug);
- if(!r.ok){app.innerHTML='<div class="card">Match not found.</div>';return}
- V=await r.json();draw();sub(`/api/matches/${slug}/stream`,v=>{V=v;draw()});
-}
-async function act(b){
- b.seq=V.seq;const r=await fetch(`/api/matches/${V.slug}/event`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(localStorage.tok||'')},body:JSON.stringify(b)});
- if(!r.ok&&r.status!==409)alert((await r.json()).error);return r.ok}
-function ball(r){act({type:'ball',k:ui.ex,runs:r});ui.ex='run'}
-function wicket(){act({type:'ball',k:'wkt',how:$('#how').value,out:$('#wo').value,runs:+$('#wr').value});ui.wk=false}
+// ---------- match page ----------
+async function matchPage(slug){const r=await fetch('/api/matches/'+slug);if(!r.ok){app.innerHTML='<div class="card">Match not found.</div>';return}V=await r.json();draw();sub(`/api/matches/${slug}/stream`,v=>{V=v;draw()})}
+async function act(b){b.seq=V.seq;const r=await fetch(`/api/matches/${V.slug}/event`,{method:'POST',headers:HD(),body:JSON.stringify(b)});if(!r.ok&&r.status!==409)alert((await r.json()).error);return r.ok}
+const ball=r=>{act({type:'ball',k:ui.ex,runs:r});ui.ex='run'};
+const wicket=()=>{act({type:'ball',k:'wkt',how:$('#how').value,out:$('#wo').value,runs:+$('#wr').value});ui.wk=false};
+const flip=()=>{$('#tw').value=Math.random()<.5?'A':'B'};
 function draw(){
- const v=V,n=v.inns.length,S=v.inns[n-1],bt=v.teams[S.team],bn=v.teams[S.team==='A'?'B':'A'],key=adm0();
- const balls=S.balls,left=v.overs*6-balls;
+ const v=V,n=v.inns.length,S=v.inns[n-1],bt=v.teams[S.team],key=adm0(),balls=S.balls,left=v.overs*6-balls;
  let chase='';if(S.target)chase=`<div class="stats"><div>Target <b>${S.target}</b></div><div>Need <b>${Math.max(0,S.target-S.runs)}</b> from <b>${left}</b> balls</div><div>RRR <b>${left>0?(Math.max(0,S.target-S.runs)*6/left).toFixed(2):'-'}</b></div></div>`;
- const first=n===2?`<small>${esc(v.teams[v.inns[0].team].name)}: ${v.inns[0].runs}/${v.inns[0].wkts} (${ov(v.inns[0].balls)})</small>`:'';
- const stateTxt=v.result||(v.state==='break'?'Innings break':v.state==='cancelled'?'Match cancelled':v.state==='upcoming'?'Waiting for openers':`${esc(v.teams[v.toss.winner].name)} won the toss and chose to ${v.toss.decision}`);
- const bat=(nm,star)=>{const b=S.batters[nm];return nm?`<tr><td>${esc(nm)}${star?' *':''}</td><td><b>${b.r}</b></td><td>${b.b}</td><td>${b.f}</td><td>${b.s}</td><td>${b.b?(b.r*100/b.b).toFixed(1):'0.0'}</td></tr>`:''};
+ const first=n===2?`<div>${esc(v.teams[v.inns[0].team].name)}: <b>${v.inns[0].runs}/${v.inns[0].wkts}</b> (${ov(v.inns[0].balls)})</div>`:'';
+ const stateTxt=v.result||(v.state==='break'?'Innings break':v.state==='cancelled'?'Match cancelled':v.state==='upcoming'?(v.toss?'Waiting for openers':'Scheduled'):'');
+ const toss=v.toss?`<div class="toss"><span class="coin">🪙</span><div><b>${esc(v.teams[v.toss.winner].name)}</b> won the toss<br><small>and elected to ${v.toss.decision==='bat'?'bat':'bowl'} first</small></div></div>`:`<div class="toss"><span class="coin">🪙</span><div><b>Toss pending</b><br><small>Waiting for the admin</small></div></div>`;
+ const aw=v.awards,mom=v.potm||(aw&&aw.mom&&aw.mom.n);
+ const awards=v.state==='completed'&&aw?`<div class="card"><h3>🏅 Match awards</h3><div class="grid"><div class="al gold"><small>MAN OF THE MATCH</small><b>${esc(mom)}</b><small>${v.potm?'Chosen by admin':esc(aw.mom.team)}</small></div>
+  ${aw.bat?`<div class="al"><small>BEST BATTER</small><b>${esc(aw.bat.n)}</b><small>${aw.bat.r} (${aw.bat.b}) · ${aw.bat.f}x4 ${aw.bat.s}x6</small></div>`:''}${aw.bowl?`<div class="al"><small>BEST BOWLER</small><b>${esc(aw.bowl.n)}</b><small>${aw.bowl.w}/${aw.bowl.rc} in ${ov(aw.bowl.ob)} ov</small></div>`:''}</div></div>`:'';
+ const bat=(nm,star)=>{const b=S.batters[nm];return nm?`<tr><td>${esc(nm)}${star?' *':''}</td><td><b>${b.r}</b></td><td>${b.b}</td><td>${b.f}</td><td>${b.s}</td><td>${f1(b.r*100/b.b)}</td></tr>`:''};
  const bw=S.bowler&&S.bowlers[S.bowler];
  const tabs=['live','scorecard','commentary','info'].map(t=>`<button class="pill ${ui.tab===t?'on':''}" onclick="ui.tab='${t}';draw()">${t[0].toUpperCase()+t.slice(1)}</button>`).join('');
  let body='';
  if(ui.tab==='live')body=`<div class="card tw"><table><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>${bat(S.striker,1)}${bat(S.nonStriker,0)}</table></div>
   <div class="card tw"><table><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Eco</th></tr>${bw?`<tr><td>${esc(S.bowler)}</td><td>${ov(bw.b)}</td><td>${bw.m}</td><td>${bw.r}</td><td>${bw.w}</td><td>${rt(bw.r,bw.b)}</td></tr>`:'<tr><td colspan=6><small>Awaiting bowler</small></td></tr>'}</table><div class="balls">${S.over.map(tag).join('')}</div></div>`;
- if(ui.tab==='scorecard')body=v.inns.map(s=>{const sq=v.teams[s.team].players,ob=v.teams[s.team==='A'?'B':'A'].name;return`<div class="card tw"><h3 style="margin:0 0 8px">${esc(v.teams[s.team].name)} — ${s.runs}/${s.wkts} (${ov(s.balls)} ov)</h3><table><tr><th>Batting</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>
-  ${s.order.map(nm=>{const b=s.batters[nm];return`<tr><td>${esc(nm)}${nm===s.striker||nm===s.nonStriker?' *':''}<br><small>${b.out?esc(b.how):nm===s.striker||nm===s.nonStriker?'batting':'not out'}</small></td><td><b>${b.r}</b></td><td>${b.b}</td><td>${b.f}</td><td>${b.s}</td><td>${b.b?(b.r*100/b.b).toFixed(1):'0.0'}</td></tr>`}).join('')}</table>
+ if(ui.tab==='scorecard')body=v.inns.map(s=>{const sq=v.teams[s.team].players,ob=v.teams[s.team==='A'?'B':'A'].name;return`<div class="card tw"><h3>${esc(v.teams[s.team].name)} — ${s.runs}/${s.wkts} (${ov(s.balls)} ov)</h3><table><tr><th>Batting</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>
+  ${s.order.map(nm=>{const b=s.batters[nm],at=nm===s.striker||nm===s.nonStriker;return`<tr><td>${pl(nm)}${at?' *':''}<br><small>${b.out?esc(b.how):at?'batting':'not out'}</small></td><td><b>${b.r}</b></td><td>${b.b}</td><td>${b.f}</td><td>${b.s}</td><td>${f1(b.r*100/b.b)}</td></tr>`}).join('')}</table>
   <p><small>Extras: ${s.extras} · Yet to bat: ${esc(sq.filter(p=>!s.batters[p]).join(', ')||'-')}</small></p>
-  <table><tr><th>Bowling (${esc(ob)})</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Eco</th></tr>${Object.entries(s.bowlers).map(([nm,b])=>`<tr><td>${esc(nm)}</td><td>${ov(b.b)}</td><td>${b.m}</td><td>${b.r}</td><td><b>${b.w}</b></td><td>${rt(b.r,b.b)}</td></tr>`).join('')}</table></div>`}).join('');
+  <table><tr><th>Bowling (${esc(ob)})</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Eco</th></tr>${Object.entries(s.bowlers).map(([nm,b])=>`<tr><td>${pl(nm)}</td><td>${ov(b.b)}</td><td>${b.m}</td><td>${b.r}</td><td><b>${b.w}</b></td><td>${rt(b.r,b.b)}</td></tr>`).join('')}</table></div>`}).join('');
  if(ui.tab==='commentary')body=`<div class="card">${[...v.inns].reverse().flatMap(s=>s.log).map(l=>`<div class="cm"><b>${l.o}</b>${tag(l.tag)}<span>${esc(l.txt)}</span></div>`).join('')||'<small>No deliveries yet.</small>'}</div>`;
- if(ui.tab==='info')body=`<div class="card"><p><b>${esc(v.teams.A.name)}</b> vs <b>${esc(v.teams.B.name)}</b></p><p>📍 ${esc(v.location)}<br>🏏 ${v.overs} overs a side<br>👤 Organizer: ${esc(v.organizer)}<br>🪙 ${esc(v.teams[v.toss.winner].name)} won the toss, chose to ${v.toss.decision}${v.potm?`<br>⭐ Player of the match: <b>${esc(v.potm)}</b>`:''}</p>
-  <p class="copy">Share link:</p><input readonly value="${location.origin}/match/${v.slug}" onclick="this.select()"><button class="btn y" onclick="shareLink()">Share live score</button></div>`;
- const keep=document.activeElement&&document.activeElement.id;
- app.innerHTML=`<div class="board">${badge(v)} <small>${esc(bt.name)} batting · ${esc(v.location)}</small>
-  <div style="display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-top:8px"><div class="big"><i class="dot" style="background:${bt.color}"></i>${S.runs}/${S.wkts} <small>${ov(balls)}/${v.overs} ov</small></div></div>
-  <div class="stats"><div>CRR <b>${rt(S.runs,balls)}</b></div>${first?`<div>${first}</div>`:''}</div>${chase}<div class="res">${stateTxt}</div></div>
-  ${key?panel(v,S,n):''}<div class="tabs">${tabs}</div>${body}`;
-}
+ if(ui.tab==='info')body=`<div class="card"><p><b>${esc(v.teams.A.name)}</b> vs <b>${esc(v.teams.B.name)}</b></p><p>📍 ${esc(v.location)}<br>🏏 ${v.overs} overs a side<br>👤 ${esc(v.organizer)}<br>🪙 ${v.toss?esc(v.teams[v.toss.winner].name)+' won the toss, chose to '+v.toss.decision:'Toss pending'}${mom?`<br>⭐ Man of the match: <b>${esc(mom)}</b>`:''}</p>
+  <label>Share link</label><input readonly value="${location.origin}/match/${v.slug}" onclick="this.select()"><button class="btn y" onclick="shareLink()">Share live score</button></div>`;
+ app.innerHTML=`${v.tid?`<a href="/tournament/${v.tid}" data-l><small>🏆 Tournament match →</small></a>`:''}${toss}<div class="board">${badge(v)} <small>${esc(bt.name)} batting · ${esc(v.location)}</small>
+  <div><small id="vw"></small></div><div style="margin-top:8px" class="big"><i class="dot" style="background:${bt.color}"></i>${S.runs}/${S.wkts} <small>${ov(balls)}/${v.overs} ov</small></div>
+  <div class="stats"><div>CRR <b>${rt(S.runs,balls)}</b></div>${first}</div>${chase}<div class="res">${esc(stateTxt)}</div></div>${awards}
+  ${key?panel(v,S,n):''}<div class="tabs">${tabs}</div>${body}`;showPing()}
 function panel(v,S,n){
  if(v.state==='cancelled')return `<div class="card scorer">Cancelled. <button class="btn o" onclick="act({type:'cancel'})">Resume match</button></div>`;
- const bt=v.teams[S.team].players,bl=v.teams[S.team==='A'?'B':'A'].players;
  const sel=(id,a,d=0)=>`<select id="${id}">${a.map((p,i)=>`<option${i===d?' selected':''}>${esc(p)}</option>`).join('')}</select>`;
- let h;
+ if(!v.toss)return `<div class="card scorer"><h3>🪙 Toss</h3><label>Toss won by</label><select id="tw"><option value="A">${esc(v.teams.A.name)}</option><option value="B">${esc(v.teams.B.name)}</option></select><label>Elected to</label><select id="td"><option value="bat">Bat</option><option value="bowl">Bowl</option></select><button class="btn y" onclick="flip()">🪙 Flip coin</button><button class="btn" onclick="act({type:'toss',winner:$('#tw').value,decision:$('#td').value})">Confirm toss</button></div>`;
+ const bt=v.teams[S.team].players,bl=v.teams[S.team==='A'?'B':'A'].players;let h;
  if(S.needs==='open')h=`<h3>Select openers</h3><label>Striker</label>${sel('o1',bt)}<label>Non-striker</label>${sel('o2',bt,1)}<button class="btn" onclick="act({type:'open',s:$('#o1').value,n:$('#o2').value})">Start innings</button>`;
  else if(S.needs==='bowler')h=`<h3>${S.balls?'Over complete — ':''}Select bowler</h3>${sel('bo',bl.filter(p=>bl.length<2||p!==S.prev))}<button class="btn" onclick="act({type:'bowler',name:$('#bo').value})">Confirm bowler</button>`;
  else if(S.needs==='bat')h=`<h3>Wicket! Next batter</h3>${sel('nb',bt.filter(p=>!S.batters[p]))}<button class="btn" onclick="act({type:'bat',name:$('#nb').value})">Send in</button>`;
  else if(S.needs==='done'&&n===1)h=`<h3>Innings complete: ${S.runs}/${S.wkts}</h3><button class="btn" onclick="act({type:'next'})">Start 2nd innings (target ${S.runs+1})</button>`;
- else if(S.needs==='done')h=`<h3>${esc(v.result)}</h3><label>Player of the match</label>${sel('pm',[...v.teams.A.players,...v.teams.B.players])}<button class="btn y" onclick="act({type:'potm',name:$('#pm').value})">Save</button>`;
- else h=`<div style="display:flex;gap:6px;flex-wrap:wrap">${[['run','Runs'],['wd','Wide'],['nb','No Ball'],['bye','Bye'],['lb','Leg Bye']].map(([k,l])=>`<button class="pill ${ui.ex===k?'on':''}" onclick="ui.ex='${k}';draw()">${l}</button>`).join('')}</div>
-  <div class="runs">${[0,1,2,3,4,6].map(r=>`<button class="rb r${r}" onclick="ball(${r})">${r}</button>`).join('')}</div>
-  <button class="btn r" onclick="ui.wk=!ui.wk;draw()">WICKET</button>
+ else if(S.needs==='done')h=`<h3>${esc(v.result)}</h3><label>Override Man of the Match (optional — auto-picked otherwise)</label>${sel('pm',[...v.teams.A.players,...v.teams.B.players])}<button class="btn y" onclick="act({type:'potm',name:$('#pm').value})">Save</button>`;
+ else h=`<div class="tabs">${[['run','Runs'],['wd','Wide'],['nb','No Ball'],['bye','Bye'],['lb','Leg Bye']].map(([k,l])=>`<button class="pill ${ui.ex===k?'on':''}" onclick="ui.ex='${k}';draw()">${l}</button>`).join('')}</div>
+  <div class="runs">${[0,1,2,3,4,6].map(r=>`<button class="rb r${r}" onclick="ball(${r})">${r}</button>`).join('')}</div><button class="btn r" onclick="ui.wk=!ui.wk;draw()">WICKET</button>
   ${ui.wk?`<div class="two" style="margin-top:8px"><div><label>How out</label><select id="how">${['Bowled','Caught','LBW','Run Out','Stumped','Hit Wicket'].map(x=>`<option>${x}</option>`).join('')}</select></div><div><label>Batter out (run-out)</label><select id="wo"><option value="s">${esc(S.striker)}</option><option value="n">${esc(S.nonStriker)}</option></select></div><div><label>Runs completed</label><select id="wr"><option>0</option><option>1</option><option>2</option></select></div><div><br><button class="btn r" onclick="wicket()">Confirm wicket</button></div></div>`:''}`;
- return `<div class="card scorer"><b style="color:var(--g)">🎯 Scorer controls</b> <small>(only you see this)</small>${h}<div><button class="btn o" onclick="act({type:'undo'})">↩ Undo last</button></div></div>`;
-}
+ return `<div class="card scorer"><b style="color:var(--g)">🎯 Scorer controls</b> <small>(admin only)</small>${h}<div><button class="btn o" onclick="act({type:'undo'})">↩ Undo last</button></div></div>`}
 const shareLink=()=>{const u=location.origin+'/match/'+V.slug;window.AndroidShare?AndroidShare.share(u):navigator.share?navigator.share({url:u}):navigator.clipboard.writeText(u).then(()=>alert('Link copied'))};
-async function ev(slug,b){const r=await fetch(`/api/matches/${slug}/event`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(localStorage.tok||'')},body:JSON.stringify(b)});if(!r.ok)alert((await r.json()).error)}
-async function adminPage(){
- const ur=await fetch('/api/users',{headers:HD()}),U=ur.ok?await ur.json():[];
- app.innerHTML=`<h2>Admin Dashboard</h2><a class="btn" href="/create" data-l>+ New Match</a><a class="btn y" href="/stats" data-l>Player Stats</a>
- ${LIST.map(s=>`<div class="card">${card(s).replace('<a class="card"','<a style="display:block"')}<a class="btn" href="/match/${s.slug}" data-l>Open / Score</a><button class="btn y" onclick="edit('${s.slug}')">Edit details</button><button class="btn o" onclick="ev('${s.slug}',{type:'cancel'})">${s.state==='cancelled'?'Resume':'Cancel'}</button><button class="btn r" onclick="del('${s.slug}')">Delete</button></div>`).join('')||'<div class="card">No matches yet.</div>'}
- <h2>Registered viewers</h2><div class="card tw"><table><tr><th>Username</th><th></th></tr>${U.map(u=>`<tr><td>${esc(u.name)}</td><td><button class="btn r" style="padding:4px 10px" onclick="delUser('${esc(u.name)}')">Remove</button></td></tr>`).join('')||'<tr><td colspan=2><small>No registered viewers.</small></td></tr>'}</table></div>`}
-async function delUser(n){if(confirm('Remove user '+n+'?')){await fetch('/api/users',{method:'POST',headers:HD(),body:JSON.stringify({username:n})});adminPage()}}
-async function edit(slug){
- const v=await (await fetch('/api/matches/'+slug)).json(),loc=prompt('Location',v.location);if(loc===null)return;const org=prompt('Organizer',v.organizer);if(org===null)return;
- const b={type:'edit',location:loc,organizer:org};
- for(const t of['A','B']){const nm=prompt(`Team ${t} name`,v.teams[t].name);if(nm===null)return;b['name'+t]=nm;const pl=prompt(`Team ${t} players (comma separated; locked once play starts)`,v.teams[t].players.join(', '));if(pl===null)return;b['players'+t]=pl.split(',')}
- ev(slug,b)}
-async function del(slug){if(!confirm('Delete this match permanently?'))return;await ev(slug,{type:'delete'});const k=K();delete k[slug];localStorage.sc=JSON.stringify(k)}
-// ---- tournaments ----
-let TN=0,TD=null;
+async function ev(slug,b){const r=await fetch(`/api/matches/${slug}/event`,{method:'POST',headers:HD(),body:JSON.stringify(b)});if(!r.ok)alert((await r.json()).error)}
+
+// ---------- tournaments ----------
 async function tList(){const T=await(await fetch('/api/tournaments')).json();
- app.innerHTML=`<h2>Tournaments</h2>${adm0()?'<a class="btn" href="/tournament/new" data-l>+ Create Tournament</a>':''}<div class="grid" style="margin-top:12px">${T.map(t=>`<a class="card" href="/tournament/${t.id}" data-l><b style="font-size:18px">🏆 ${esc(t.name)}</b><br><small>${esc(t.location)} · ${t.overs} overs · ${t.teams.length} teams · ${t.matches} matches</small></a>`).join('')||'<div class="card">No tournaments yet.</div>'}</div>`}
-function tNew(){TN=0;app.innerHTML=`<h2>Create Tournament</h2><div class="card"><div class="two"><div><label>Tournament name</label><input id="tn" placeholder="Street Premier League 2026"><label>Overs per match</label><select id="tov">${[5,6,7,8,10,15,20].map(o=>`<option ${o===8?'selected':''}>${o}</option>`).join('')}</select></div><div><label>Location</label><input id="tl" placeholder="Gully Ground"></div></div></div><div id="tteams" class="grid"></div><p><button class="btn o" onclick="addTeam()">+ Add team</button><button class="btn" onclick="saveT()">Create Tournament</button></p>`;addTeam();addTeam()}
+ app.innerHTML=`<h2>🏆 Tournaments</h2>${adm0()?'<a class="btn" href="/tournament/new" data-l>+ Create Tournament</a>':''}<div class="grid" style="margin-top:12px">${T.map(t=>`<a class="card" href="/tournament/${t.id}" data-l><b style="font-size:18px">🏆 ${esc(t.name)}</b><br><small>${esc(t.location)} · ${t.overs} overs · ${t.teams.length} teams · ${t.matches} matches</small></a>`).join('')||'<div class="card">No tournaments yet.</div>'}</div>`}
+function tNew(){TN=0;app.innerHTML=`<h2>🏅 Create Tournament</h2><div class="card"><div class="two"><div><label>Tournament name</label><input id="tn" placeholder="Street Premier League 2026"><label>Overs per match</label><select id="tov">${[5,6,7,8,10,15,20].map(o=>`<option ${o===8?'selected':''}>${o}</option>`).join('')}</select></div><div><label>Location</label><input id="tl" placeholder="Gully Ground"></div></div></div><div id="tteams" class="grid"></div><p><button class="btn o" onclick="addTeam()">+ Add team</button><button class="btn" onclick="saveT()">Create Tournament</button></p>`;addTeam();addTeam()}
 function addTeam(){if(document.querySelectorAll('.tm').length>=16)return;const i=TN++,d=document.createElement('div');d.className='card tm';
  d.innerHTML=`<div style="display:flex;gap:8px;align-items:center"><input class="tnm" placeholder="Team name" style="margin:0"><input class="tcl" type="color" value="#${['39ff14','ffe600','1d8cff','ff4d4d','ff8a00','b84dff','00e5ff','ff4da6'][i%8]}" style="width:60px;margin:0"><button class="x" onclick="rmTeam(this)" title="Remove team">✕</button></div><label>Players</label><div id="rowsT${i}"></div><button class="btn o" onclick="addRow('T${i}')">+ Add player</button>`;
  $('#tteams').appendChild(d);addRow('T'+i);addRow('T'+i)}
 function rmTeam(b){if(document.querySelectorAll('.tm').length<=2)return alert('A tournament needs at least 2 teams');b.closest('.tm').remove()}
 async function saveT(){const teams=[...document.querySelectorAll('.tm')].map(d=>({name:d.querySelector('.tnm').value.trim(),color:d.querySelector('.tcl').value,players:[...d.querySelectorAll('.prow input')].map(i=>i.value.trim()).filter(Boolean)}));
- const r=await fetch('/api/tournaments',{method:'POST',headers:HD(),body:JSON.stringify({name:$('#tn').value,overs:+$('#tov').value,location:$('#tl').value,teams})});
- const d=await r.json();if(!r.ok)return alert(d.error);go('/tournament/'+d.id)}
-async function tPage(id){
- app.innerHTML='<div id="tt"></div><div id="tf"></div>';let first=true;
- const load=async()=>{if(!$('#tt'))return;const r=await fetch('/api/tournaments/'+id);if(!r.ok){app.innerHTML='<div class="card">Tournament not found.</div>';return}
-  const t=TD=await r.json();
-  $('#tt').innerHTML=`<h2>🏆 ${esc(t.name)}</h2><p><small>${esc(t.location)} · ${t.overs} overs per match · Win 2 pts, tie 1</small></p>
-  <div class="card tw"><h3 style="margin:0 0 8px">Points table</h3><table><tr><th>Team</th><th>P</th><th>W</th><th>L</th><th>T</th><th>NRR</th><th>Pts</th></tr>${t.table.map((x,i)=>`<tr><td>${i+1}. <i class="dot" style="background:${x.color}"></i>${esc(x.name)}</td><td>${x.p}</td><td>${x.w}</td><td>${x.l}</td><td>${x.t}</td><td>${x.nrr>=0?'+':''}${x.nrr.toFixed(2)}</td><td><b>${x.pts}</b></td></tr>`).join('')}</table></div>
-  ${sect('Matches',t.matches)||'<div class="card"><small>No matches yet.</small></div>'}
-  <h2>Squads</h2><div class="grid">${t.teams.map(x=>`<div class="card"><b><i class="dot" style="background:${x.color}"></i>${esc(x.name)}</b><br><small>${x.players.map(esc).join(', ')}</small></div>`).join('')}</div>`;
-  if(first&&adm0()){first=false;const o=t.teams.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join('');
-   $('#tf').innerHTML=`<h2>Add match</h2><div class="card"><div class="two"><div><label>Team 1</label><select id="ta">${o}</select><label>Team 2</label><select id="tb">${o}</select></div><div><label>Toss won by</label><select id="tw2"><option value="A">Team 1</option><option value="B">Team 2</option></select><label>Elected to</label><select id="dc2"><option value="bat">Bat</option><option value="bowl">Bowl</option></select></div></div><button class="btn" onclick="addTM()">Create &amp; Start Scoring</button><button class="btn r" onclick="delT()">Delete tournament</button></div>`;$('#tb').selectedIndex=1}};
- await load();sub('/api/stream',()=>load())}
-async function addTM(){const t=TD,a=t.teams[+$('#ta').value],b=t.teams[+$('#tb').value];if(a===b)return alert('Choose two different teams');
+ const r=await fetch('/api/tournaments',{method:'POST',headers:HD(),body:JSON.stringify({name:$('#tn').value,overs:+$('#tov').value,location:$('#tl').value,teams})});const d=await r.json();if(!r.ok)return alert(d.error);go('/tournament/'+d.id)}
+async function tPage(id){app.innerHTML='<div id="th"></div><div id="tbd"></div>';
+ const load=async force=>{if(!$('#th'))return;const r=await fetch('/api/tournaments/'+id);if(!r.ok){app.innerHTML='<div class="card">Tournament not found.</div>';return}TD=await r.json();if(force||ui.tt==='points'||ui.tt==='matches')rT()};
+ await load(true);sub('/api/stream',()=>load())}
+function rT(){const t=TD;if(!t||!$('#th'))return;
+ $('#th').innerHTML=`<h2>🏆 ${esc(t.name)}</h2><small>${esc(t.location)} · ${t.overs} overs · Win 2 pts, tie 1</small><div class="tabs">${[['points','Points table'],['matches','Matches'],['stats','Stats'],['squads','Squads'],...(adm0()?[['manage','Manage']]:[])].map(([k,l])=>`<button class="pill ${ui.tt===k?'on':''}" onclick="ui.tt='${k}';rT()">${l}</button>`).join('')}</div>`;
+ const b=$('#tbd');
+ if(ui.tt==='points')b.innerHTML=`<div class="card tw"><table><tr><th>Team</th><th>P</th><th>W</th><th>L</th><th>T</th><th>NRR</th><th>Pts</th></tr>${t.table.map((x,i)=>`<tr><td>${i+1}. <i class="dot" style="background:${x.color}"></i>${esc(x.name)}</td><td>${x.p}</td><td>${x.w}</td><td>${x.l}</td><td>${x.t}</td><td>${x.nrr>=0?'+':''}${x.nrr.toFixed(2)}</td><td><b>${x.pts}</b></td></tr>`).join('')}</table></div>`;
+ else if(ui.tt==='matches')b.innerHTML=t.matches.length?grid(t.matches):'<div class="card">No matches yet. Use Manage to add one or generate fixtures.</div>';
+ else if(ui.tt==='squads')b.innerHTML=`<div class="grid">${t.teams.map(x=>`<div class="card"><b><i class="dot" style="background:${x.color}"></i>${esc(x.name)}</b><br><small>${x.players.map(esc).join(', ')}</small></div>`).join('')}</div>`;
+ else if(ui.tt==='stats'){b.innerHTML='<div class="card">Loading…</div>';tStats(t.id)}
+ else if(ui.tt==='manage'&&adm0()){const o=t.teams.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join('');
+  b.innerHTML=`<div class="card"><h3>Add a match</h3><div class="two"><div><label>Team 1</label><select id="ta">${o}</select><label>Team 2</label><select id="tb2">${o}</select></div><div><label>Toss won by</label><select id="tw2"><option value="A">Team 1</option><option value="B">Team 2</option></select><label>Elected to</label><select id="dc2"><option value="bat">Bat</option><option value="bowl">Bowl</option></select></div></div><button class="btn" onclick="addTM()">Create &amp; Start Scoring</button></div>
+  <div class="card"><h3>Fixtures</h3><small>Creates a match for every pair of teams that haven't played yet (toss is set later on each match).</small><br><button class="btn y" onclick="fixtures()">⚡ Generate round-robin fixtures</button></div>
+  <div class="card"><button class="btn r" onclick="delT()">Delete tournament</button></div>`;$('#tb2').selectedIndex=1}}
+async function tStats(id){const r=await fetch(`/api/tournaments/${id}/stats`,{headers:HD()}),b=$('#tbd');if(!b||ui.tt!=='stats')return;if(!r.ok){b.innerHTML=lock();return}
+ const d=await r.json(),T=d.totals;b.innerHTML=`<div class="tiles">${[['Matches',T.matches],['Completed',T.completed],['Runs',T.runs],['Wickets',T.wkts],['Fours',T.fours],['Sixes',T.sixes]].map(([k,v])=>`<div class="tile"><b>${v}</b><small>${k}</small></div>`).join('')}</div>
+ ${T.highest?`<div class="card">🔥 Highest team score: <b>${T.highest.runs}/${T.highest.wkts}</b> by ${esc(T.highest.team)}</div>`:''}${statTables(d.players,10)}`}
+async function addTM(){const t=TD,a=t.teams[+$('#ta').value],b=t.teams[+$('#tb2').value];if(a===b)return alert('Choose two different teams');
  const r=await fetch('/api/matches',{method:'POST',headers:HD(),body:JSON.stringify({teamA:a,teamB:b,overs:t.overs,tossWinner:$('#tw2').value,decision:$('#dc2').value,location:t.location,organizer:t.name,tid:t.id})});
  const d=await r.json();if(!r.ok)return alert(d.error);go('/match/'+d.slug)}
+async function fixtures(){const r=await fetch(`/api/tournaments/${TD.id}/fixtures`,{method:'POST',headers:HD()});const d=await r.json();if(!r.ok)return alert(d.error);alert(d.created+' fixtures created');ui.tt='matches';await tPage(TD.id)}
 async function delT(){if(!confirm('Delete this tournament? Its matches stay in Match History.'))return;await fetch(`/api/tournaments/${TD.id}/delete`,{method:'POST',headers:HD()});go('/tournaments')}
-// ---- auth, nav, stats ----
-const adm=()=>{if(adm0())return true;go('/login');return false};
-function navDraw(){const a=adm0();
- $('#nav').innerHTML=[['/','Home'],['/live','Live'],['/history','History'],['/tournaments','Tournaments'],...(a?[['/create','Create Match'],['/tournament/new','Create Tournament'],['/stats','Player Stats'],['/admin','Admin']]:[])].map(([h,t])=>`<a href="${h}" data-l>${t}</a>`).join('');
- $('#who').innerHTML=ME?`<span>${esc(ME.name)} ${a?'<span class="tag">ADMIN</span>':''}</span><button class="btn o" style="padding:6px 12px" onclick="logout()">Logout</button>`:'<a class="btn" style="padding:6px 14px" href="/login" data-l>Login</a>';
- document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('on',x.getAttribute('href')===location.pathname))}
-function loginPage(){app.innerHTML=`<div class="card auth"><h2 style="margin-top:0">Login</h2><label>Username</label><input id="lu" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"><button class="btn" onclick="doLogin()">Login</button><button class="btn o" onclick="doReg()">Register as viewer</button><p><small>Admins create and score matches and see player stats. Anyone can watch live scores without logging in.</small></p></div>`}
-async function auth(url){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#lu').value,password:$('#lp').value})});
- const d=await r.json();if(!r.ok)return alert(d.error);localStorage.tok=d.token;ME=d.user;navDraw();go(adm0()?'/admin':'/')}
-const doLogin=()=>auth('/api/login'),doReg=()=>auth('/api/register');
-function logout(){localStorage.removeItem('tok');ME=null;navDraw();go('/')}
-let ST=[];
-async function statsPage(){const r=await fetch('/api/stats',{headers:HD()});ST=r.ok?await r.json():[];
- app.innerHTML=`<h2>Player Stats</h2><input id="sq" placeholder="Search player..." oninput="rStats()"><div id="sb"></div>`;rStats()}
-function rStats(){const q=($('#sq').value||'').toLowerCase(),L=ST.filter(p=>p.name.toLowerCase().includes(q)),f=(n,d=1)=>isFinite(n)?n.toFixed(d):'-';
- const bat=L.filter(p=>p.inn).sort((a,b)=>b.r-a.r),bowl=L.filter(p=>p.ob).sort((a,b)=>b.w-a.w||a.or/a.ob-b.or/b.ob),none='<tr><td colspan=9><small>No data yet</small></td></tr>';
- $('#sb').innerHTML=`<div class="card tw"><h3 style="margin:0 0 8px">🏏 Batting</h3><table><tr><th>Player</th><th>M</th><th>Inn</th><th>Runs</th><th>HS</th><th>Avg</th><th>SR</th><th>4s</th><th>6s</th></tr>
- ${bat.map(p=>`<tr><td>${esc(p.name)}<br><small>${esc(p.team)}</small></td><td>${p.m}</td><td>${p.inn}</td><td><b>${p.r}</b></td><td>${p.hs}</td><td>${f(p.r/p.out)}</td><td>${f(p.r*100/p.b)}</td><td>${p.f}</td><td>${p.s}</td></tr>`).join('')||none}</table></div>
- <div class="card tw"><h3 style="margin:0 0 8px">🎯 Bowling</h3><table><tr><th>Player</th><th>M</th><th>Overs</th><th>Mdn</th><th>Runs</th><th>Wkts</th><th>Econ</th></tr>
- ${bowl.map(p=>`<tr><td>${esc(p.name)}<br><small>${esc(p.team)}</small></td><td>${p.m}</td><td>${ov(p.ob)}</td><td>${p.mdn}</td><td>${p.or}</td><td><b>${p.w}</b></td><td>${f(p.or*6/p.ob,2)}</td></tr>`).join('')||none}</table></div>`}
-async function init(){if(localStorage.tok){try{ME=await(await fetch('/api/me',{headers:HD()})).json()}catch{}}navDraw();route()}
+
+// ---------- stats ----------
+function statTables(L,lim){const bat=L.filter(p=>p.inn).sort((a,b)=>b.r-a.r).slice(0,lim||999),bowl=L.filter(p=>p.ob).sort((a,b)=>b.w-a.w||a.or/a.ob-b.or/b.ob).slice(0,lim||999),none=c=>`<tr><td colspan=${c}><small>No data yet</small></td></tr>`;
+ return`<div class="card tw"><h3>🏏 Batting</h3><table><tr><th>Player</th><th>M</th><th>Inn</th><th>Runs</th><th>HS</th><th>Avg</th><th>SR</th><th>4s</th><th>6s</th></tr>${bat.map(p=>`<tr><td>${pl(p.name)}<br><small>${esc(p.team)}</small></td><td>${p.m}</td><td>${p.inn}</td><td><b>${p.r}</b></td><td>${p.hs}</td><td>${f1(p.r/p.out)}</td><td>${f1(p.r*100/p.b)}</td><td>${p.f}</td><td>${p.s}</td></tr>`).join('')||none(9)}</table></div>
+ <div class="card tw"><h3>🎯 Bowling</h3><table><tr><th>Player</th><th>M</th><th>Overs</th><th>Mdn</th><th>Runs</th><th>Wkts</th><th>Econ</th></tr>${bowl.map(p=>`<tr><td>${pl(p.name)}<br><small>${esc(p.team)}</small></td><td>${p.m}</td><td>${ov(p.ob)}</td><td>${p.mdn}</td><td>${p.or}</td><td><b>${p.w}</b></td><td>${f1(p.or*6/p.ob,2)}</td></tr>`).join('')||none(7)}</table></div>`}
+async function statsPage(){const r=await fetch('/api/stats',{headers:HD()});if(!r.ok){app.innerHTML='<h2>📊 Player Stats</h2>'+lock();return}ST=await r.json();
+ app.innerHTML=`<h2>📊 Player Stats</h2><input id="sq" placeholder="Search player..." oninput="rStats()"><div id="sb"></div>`;rStats()}
+const rStats=()=>{const q=($('#sq').value||'').toLowerCase();$('#sb').innerHTML=statTables(ST.filter(p=>p.name.toLowerCase().includes(q)))};
+async function playerPage(name){const r=await fetch('/api/players/'+encodeURIComponent(name),{headers:HD()});
+ if(r.status===403){app.innerHTML=lock();return}if(!r.ok){app.innerHTML='<div class="card">Player not found.</div>';return}
+ const d=await r.json(),c=d.career;
+ app.innerHTML=`<h2>👤 ${esc(d.name)}</h2><small>${c?esc(c.team):''}</small>${c?`<h3 style="margin-top:14px">🏏 Batting</h3><div class="tiles">${[['Matches',c.m],['Innings',c.inn],['Runs',c.r],['High score',c.hs],['Average',f1(c.r/c.out)],['Strike rate',f1(c.r*100/c.b)],['Fours',c.f],['Sixes',c.s]].map(([k,v])=>`<div class="tile"><b>${v}</b><small>${k}</small></div>`).join('')}</div>
+  <h3>🎯 Bowling</h3><div class="tiles">${[['Wickets',c.w],['Overs',ov(c.ob)],['Runs given',c.or],['Maidens',c.mdn],['Economy',c.ob?f1(c.or*6/c.ob,2):'-']].map(([k,v])=>`<div class="tile"><b>${v}</b><small>${k}</small></div>`).join('')}</div>`:''}
+  <div class="card tw"><h3>Match log</h3><table><tr><th>Match</th><th>Batting</th><th>Bowling</th></tr>${d.log.map(l=>`<tr><td><a href="/match/${l.slug}" data-l style="color:var(--g)">vs ${esc(l.vs)}</a><br><small>${new Date(l.date).toLocaleDateString()}</small></td><td>${l.bat?`<b>${l.bat.r}</b> (${l.bat.b})${l.bat.out?'':'*'}`:'-'}</td><td>${l.bowl?`<b>${l.bowl.w}</b>/${l.bowl.r} (${ov(l.bowl.b)})`:'-'}</td></tr>`).join('')||'<tr><td colspan=3><small>No matches</small></td></tr>'}</table></div>`}
+
+// ---------- admin + activity ----------
+async function adminPage(){const ur=await fetch('/api/users',{headers:HD()}),U=ur.ok?await ur.json():[];
+ app.innerHTML=`<h2>⚙️ Admin</h2><a class="btn" href="/create" data-l>+ New Match</a><a class="btn y" href="/tournament/new" data-l>+ Tournament</a><a class="btn o" href="/activity" data-l>👥 Activity</a><div style="margin-top:12px" class="grid">
+ ${LIST.map(s=>`<div class="card">${card(s).replace('<a class="card"','<a style="display:block"')}<a class="btn" href="/match/${s.slug}" data-l>Open / Score</a><button class="btn y" onclick="edit('${s.slug}')">Edit</button><button class="btn o" onclick="ev('${s.slug}',{type:'cancel'})">${s.state==='cancelled'?'Resume':'Cancel'}</button><button class="btn r" onclick="del('${s.slug}')">Delete</button></div>`).join('')||'<div class="card">No matches yet.</div>'}</div>
+ <h2>Registered viewers</h2><div class="card tw"><table><tr><th>Username</th><th></th></tr>${U.map(u=>`<tr><td>${esc(u.name)}</td><td><button class="btn r" style="padding:4px 10px" onclick="delUser('${esc(u.name)}')">Remove</button></td></tr>`).join('')||'<tr><td colspan=2><small>No registered viewers.</small></td></tr>'}</table></div>`}
+async function delUser(n){if(confirm('Remove user '+n+'?')){await fetch('/api/users',{method:'POST',headers:HD(),body:JSON.stringify({username:n})});adminPage()}}
+async function edit(slug){const v=await(await fetch('/api/matches/'+slug)).json(),loc=prompt('Location',v.location);if(loc===null)return;const org=prompt('Organizer',v.organizer);if(org===null)return;
+ const b={type:'edit',location:loc,organizer:org};for(const t of['A','B']){const nm=prompt(`Team ${t} name`,v.teams[t].name);if(nm===null)return;b['name'+t]=nm;const p=prompt(`Team ${t} players (comma separated; locked once play starts)`,v.teams[t].players.join(', '));if(p===null)return;b['players'+t]=p.split(',')}ev(slug,b)}
+async function del(slug){if(confirm('Delete this match permanently?'))await ev(slug,{type:'delete'})}
+async function actPage(){app.innerHTML='<h2>👥 Activity</h2><div id="ac"></div>';
+ const f=async()=>{if(!$('#ac'))return;const r=await fetch('/api/activity',{headers:HD()});if(!r.ok)return;const d=await r.json(),ago=t=>{const s=(Date.now()-t)/1000|0;return s<60?s+'s':(s/60|0)+'m'};
+  $('#ac').innerHTML=`<div class="tiles"><div class="tile"><b>${d.online.length}</b><small>Online now</small></div><div class="tile"><b>${d.online.filter(x=>x.name).length}</b><small>Logged-in online</small></div><div class="tile"><b>${d.registered}</b><small>Viewer accounts</small></div></div>
+  <div class="card tw"><h3>🟢 Online now</h3><table><tr><th>Who</th><th>Role</th><th>Watching</th><th>For</th></tr>${d.online.map(x=>`<tr><td>${x.name?esc(x.name):'<small>Guest</small>'}</td><td>${x.role}</td><td>${esc(x.path)}</td><td>${ago(x.since)}</td></tr>`).join('')||'<tr><td colspan=4><small>Nobody</small></td></tr>'}</table></div>
+  <div class="card tw"><h3>🔑 Login history</h3><table><tr><th>User</th><th>Role</th><th>When</th></tr>${d.logins.map(l=>`<tr><td>${esc(l.u)}</td><td>${l.role}</td><td>${new Date(l.t).toLocaleString()}</td></tr>`).join('')||'<tr><td colspan=3><small>No logins yet</small></td></tr>'}</table></div>`};
+ await f();TM=setInterval(f,8000)}
+
+async function init(){try{CFG=await(await fetch('/api/config')).json()}catch{}
+ if(localStorage.tok){try{ME=await(await fetch('/api/me',{headers:HD()})).json()}catch{}}route()}
 init();
 </script></body></html>
