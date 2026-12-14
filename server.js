@@ -205,6 +205,12 @@ http.createServer(async(req,res)=>{
       db[slug]={slug,key:'',tid:t.id,teams:{A:Object.assign({},a),B:Object.assign({},b)},overs:t.overs,location:t.location,organizer:t.name,toss:null,innings:[{bat:'A',events:[]}],seq:0,created:Date.now()+n};n++;last=slug}
      if(n){save();push(last)}return json(res,200,{created:n})}
     if(p[3]==='delete'&&req.method==='POST'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});delete meta.tourneys[t.id];saveMeta();return json(res,200,{ok:true})}
+    if(p[3]==='teams'&&req.method==='POST'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});
+     const b=await body(req),n=String(b.name||'').trim().slice(0,30),pl=(b.players||[]).map(q=>String(q).trim().slice(0,30)).filter(Boolean);
+     if(!n||pl.length<2)return json(res,400,{error:'A team needs a name and at least 2 players'});
+     if(t.teams.length>=16)return json(res,400,{error:'A tournament can have at most 16 teams'});
+     if(t.teams.some(x=>x.name.toLowerCase()===n.toLowerCase()))return json(res,400,{error:'A team with this name already exists'});
+     t.teams.push({name:n,color:/^#[0-9a-f]{6}$/i.test(b.color)?b.color:'#39ff14',players:pl});saveMeta();push('');return json(res,200,{ok:true,teams:t.teams.length})}
     if(p[3]==='stats'){if(!statsOK(req))return json(res,403,{error:'Stats are available to admins'});return json(res,200,tstats(t))}
     return json(res,200,Object.assign({},t,{table:table(t),matches:Object.values(db).filter(m=>m.tid===t.id).map(summary).sort((a,b)=>a.created-b.created)}))}
    if(p[1]!=='matches')return json(res,404,{error:'Not found'});
