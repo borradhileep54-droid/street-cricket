@@ -2,14 +2,35 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const PORT=process.env.PORT||3000,DB=path.join(__dirname,'data.json');
 let db={};try{db=JSON.parse(fs.readFileSync(DB,'utf8'))}catch{}
-const save=()=>fs.writeFileSync(DB,JSON.stringify(db));
+const save=()=>{try{fs.writeFileSync(DB,JSON.stringify(db))}catch{}cloudSave()};
+// ---- Permanent cloud storage (Upstash Redis REST). Without it, data lives only in local files ----
+const UP=(process.env.UPSTASH_REDIS_REST_URL||'').replace(/\/$/,''),UT=process.env.UPSTASH_REDIS_REST_TOKEN||'',cloud=!!(UP&&UT);
+let timer=null,snap={},snapMeta='',ready=false;
+async function rc(cmds){const r=await fetch(UP+'/pipeline',{method:'POST',headers:{Authorization:'Bearer '+UT,'Content-Type':'application/json'},body:JSON.stringify(cmds)});
+ if(!r.ok)throw new Error('HTTP '+r.status);const a=await r.json(),bad=a.find(x=>x.error);if(bad)throw new Error(bad.error);return a.map(x=>x.result)}
+function cloudSave(){if(!cloud||!ready||timer)return;timer=setTimeout(flush,400)}
+async function flush(){timer=null;const cmds=[];
+ for(const[k,m]of Object.entries(db)){const j=JSON.stringify(m);if(snap[k]!==j){cmds.push(['HSET','scl:matches',k,j]);snap[k]=j}}
+ for(const k of Object.keys(snap))if(!db[k]){cmds.push(['HDEL','scl:matches',k]);delete snap[k]}
+ const mj=JSON.stringify(meta);if(mj!==snapMeta){cmds.push(['SET','scl:meta',mj]);snapMeta=mj}
+ if(cmds.length)try{await rc(cmds)}catch(e){console.log('Cloud save failed, will retry:',e.message);snap={};snapMeta='';timer=setTimeout(flush,5000)}}
+async function cloudInit(){
+ if(!cloud){console.log('Storage: LOCAL FILES ONLY - data can be lost when the server restarts');return}
+ for(let i=1;;i++){try{const[mj,hm]=await rc([['GET','scl:meta'],['HGETALL','scl:matches']]);
+   if(mj)meta=Object.assign({users:{},logins:[],tourneys:{}},JSON.parse(mj));
+   const pairs=Array.isArray(hm)?hm:Object.entries(hm||{}).flat();
+   if(pairs.length){db={};for(let k=0;k<pairs.length;k+=2){db[pairs[k]]=JSON.parse(pairs[k+1]);snap[pairs[k]]=pairs[k+1]}}
+   if(mj)snapMeta=mj;break}
+  catch(e){console.log(`Cloud load failed (${i}/3): ${e.message}`);if(i>=3){console.log('Exiting so the host restarts and retries.');process.exit(1)}await new Promise(r=>setTimeout(r,2000))}}
+ if(process.env.SECRET)meta.secret=process.env.SECRET;meta.tourneys=meta.tourneys||{};
+ ready=true;console.log(`Storage: CLOUD connected - ${Object.keys(db).length} matches loaded`);flush()}
 const subs={};
 // ---- Auth: admin from env (ADMIN_USER / ADMIN_PASS), viewers stored hashed in meta.json ----
 const META=path.join(__dirname,'meta.json');let meta={users:{},secret:crypto.randomBytes(24).toString('hex')};
 try{meta=Object.assign(meta,JSON.parse(fs.readFileSync(META,'utf8')))}catch{}
 meta.tourneys=meta.tourneys||{};
 if(process.env.SECRET)meta.secret=process.env.SECRET;
-const saveMeta=()=>fs.writeFileSync(META,JSON.stringify(meta));saveMeta();
+const saveMeta=()=>{try{fs.writeFileSync(META,JSON.stringify(meta))}catch{}cloudSave()};saveMeta();
 const ADMIN_USER=process.env.ADMIN_USER||'admin',ADMIN_PASS=process.env.ADMIN_PASS||'admin123';
 const h256=x=>crypto.createHash('sha256').update(String(x)).digest();
 const eq=(a,b)=>crypto.timingSafeEqual(h256(a),h256(b));
@@ -139,7 +160,7 @@ function apply(m,b){
 }
 // ---- HTTP ----
 const json=(res,c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
-const body=req=>new Promise(r=>{let d='';req.on('data',c=>{d+=c;if(d.length>2e5)req.destroy()});req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({})}})});
+const body=(req,lim=2e5)=>new Promise(r=>{let d='';req.on('data',c=>{d+=c;if(d.length>lim)req.destroy()});req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({})}})});
 function push(slug){const m=db[slug];
  if(m){const v=`data: ${JSON.stringify(view(m))}\n\n`;(subs[slug]||[]).forEach(r=>r.write(v))}
  const l=`data: ${JSON.stringify(list())}\n\n`;(subs['*']||[]).forEach(r=>r.write(l))}
@@ -150,13 +171,13 @@ function stream(req,res,k,first){
 setInterval(()=>Object.values(subs).forEach(s=>s.forEach(r=>r.write(': ping\n\n'))),25000);
 const slugify=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
 
-http.createServer(async(req,res)=>{
+const handler=async(req,res)=>{
  const u=new URL(req.url,'http://x'),p=u.pathname.split('/').filter(Boolean);
  try{
   if(p[0]==='api'){
    if(p[1]==='stream')return stream(req,res,'*',list());
    if(p[1]==='login'&&req.method==='POST'){const b=await body(req),u=String(b.username||'').trim().toLowerCase(),pw=String(b.password||'');
-    const lg=role=>{meta.logins=meta.logins||[];meta.logins.unshift({u,role,t:Date.now()});meta.logins.length=Math.min(meta.logins.length,300);saveMeta();return json(res,200,{token:mk(u,role),user:{name:u,role}})};
+    const lg=role=>{meta.logins=meta.logins||[];meta.logins.unshift({u,role,t:Date.now()});meta.logins.length=Math.min(meta.logins.length,5000);saveMeta();return json(res,200,{token:mk(u,role),user:{name:u,role}})};
     const isA=eq(u,ADMIN_USER.toLowerCase())&&eq(pw,ADMIN_PASS);
     if(b.as==='admin')return isA?lg('admin'):json(res,401,{error:'Invalid admin credentials'});
     if(isA)return json(res,401,{error:'This is the admin account - use the Admin tab'});
@@ -174,7 +195,12 @@ http.createServer(async(req,res)=>{
     return json(res,200,Object.entries(meta.users).map(([n,x])=>({name:n,created:x.created})))}
    if(p[1]==='stats'){if(!statsOK(req))return json(res,403,{error:'Stats are available to admins'});return json(res,200,stats())}
    if(p[1]==='players'){if(!statsOK(req))return json(res,403,{error:'Stats are available to admins'});const r=profile(decodeURIComponent(p[2]||''));return r?json(res,200,r):json(res,404,{error:'Player not found'})}
-   if(p[1]==='config')return json(res,200,{statsPublic:process.env.STATS_PUBLIC==='true'});
+   if(p[1]==='config')return json(res,200,{statsPublic:process.env.STATS_PUBLIC==='true',cloud});
+   if(p[1]==='backup'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});const m2=Object.assign({},meta);delete m2.secret;
+    res.writeHead(200,{'Content-Type':'application/json','Content-Disposition':'attachment; filename="scl-backup.json"'});return res.end(JSON.stringify({v:1,at:Date.now(),matches:db,meta:m2}))}
+   if(p[1]==='restore'&&req.method==='POST'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});const b=await body(req,8e6);
+    if(!b||typeof b.matches!=='object'||!b.meta)return json(res,400,{error:'Not a valid backup file'});
+    const secret=meta.secret;db=b.matches;meta=Object.assign({users:{},logins:[],tourneys:{}},b.meta,{secret});save();saveMeta();return json(res,200,{matches:Object.keys(db).length})}
    if(p[1]==='ping'&&req.method==='POST'){const b=await body(req),vid=String(b.vid||'').slice(0,40),pa=String(b.path||'/').slice(0,100);if(!vid)return json(res,400,{error:'vid'});
     const w=who(req),old=pres.get(vid);pres.set(vid,{name:w?w.u:null,role:w?w.role:'guest',path:pa,t:Date.now(),since:old&&old.path===pa?old.since:Date.now()});
     const on=online(),mm=pa.match(/^\/match\/([^\/]+)/),m=mm&&db[mm[1]];let views=0,watching=0;
@@ -198,19 +224,23 @@ http.createServer(async(req,res)=>{
       saveMeta();return json(res,201,{id})}
     }
     const t=meta.tourneys[p[2]];if(!t)return json(res,404,{error:'Tournament not found'});
+    if(p[3]==='teams'&&req.method==='POST'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});const b=await body(req);
+     if(p[4]==='remove'){const n=String(b.name||'');
+      if(Object.values(db).some(m=>m.tid===t.id&&(m.teams.A.name===n||m.teams.B.name===n)))return json(res,400,{error:'This team already has matches, so it cannot be removed'});
+      if(t.teams.length<=2)return json(res,400,{error:'A tournament needs at least 2 teams'});t.teams=t.teams.filter(x=>x.name!==n);saveMeta();return json(res,200,{ok:true})}
+     const n=String(b.name||'').trim().slice(0,30),pl=(b.players||[]).map(q=>String(q).trim().slice(0,30)).filter(Boolean);
+     if(!n||pl.length<2)return json(res,400,{error:'A team needs a name and at least 2 players'});
+     if(t.teams.length>=16)return json(res,400,{error:'Maximum 16 teams'});
+     if(t.teams.some(x=>x.name.toLowerCase()===n.toLowerCase()))return json(res,400,{error:'A team with this name already exists'});
+     t.teams.push({name:n,color:/^#[0-9a-f]{6}$/i.test(b.color)?b.color:'#ff8a00',players:pl});saveMeta();return json(res,201,{ok:true,teams:t.teams.length})}
     if(p[3]==='fixtures'&&req.method==='POST'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});
+     const bd=await body(req);
      const ex=new Set(Object.values(db).filter(m=>m.tid===t.id).map(m=>[m.teams.A.name,m.teams.B.name].sort().join('|')));let n=0,last;
-     for(let i=0;i<t.teams.length;i++)for(let j=i+1;j<t.teams.length;j++){const a=t.teams[i],b=t.teams[j];if(ex.has([a.name,b.name].sort().join('|')))continue;
+     for(let i=0;i<t.teams.length;i++)for(let j=i+1;j<t.teams.length;j++){const a=t.teams[i],b=t.teams[j];if(ex.has([a.name,b.name].sort().join('|'))||(bd.one&&n>=1))continue;
       let slug=slugify(`${t.id}-${a.name}-vs-${b.name}`);if(db[slug])slug+='-'+crypto.randomBytes(2).toString('hex');
       db[slug]={slug,key:'',tid:t.id,teams:{A:Object.assign({},a),B:Object.assign({},b)},overs:t.overs,location:t.location,organizer:t.name,toss:null,innings:[{bat:'A',events:[]}],seq:0,created:Date.now()+n};n++;last=slug}
      if(n){save();push(last)}return json(res,200,{created:n})}
     if(p[3]==='delete'&&req.method==='POST'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});delete meta.tourneys[t.id];saveMeta();return json(res,200,{ok:true})}
-    if(p[3]==='teams'&&req.method==='POST'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});
-     const b=await body(req),n=String(b.name||'').trim().slice(0,30),pl=(b.players||[]).map(q=>String(q).trim().slice(0,30)).filter(Boolean);
-     if(!n||pl.length<2)return json(res,400,{error:'A team needs a name and at least 2 players'});
-     if(t.teams.length>=16)return json(res,400,{error:'A tournament can have at most 16 teams'});
-     if(t.teams.some(x=>x.name.toLowerCase()===n.toLowerCase()))return json(res,400,{error:'A team with this name already exists'});
-     t.teams.push({name:n,color:/^#[0-9a-f]{6}$/i.test(b.color)?b.color:'#39ff14',players:pl});saveMeta();push('');return json(res,200,{ok:true,teams:t.teams.length})}
     if(p[3]==='stats'){if(!statsOK(req))return json(res,403,{error:'Stats are available to admins'});return json(res,200,tstats(t))}
     return json(res,200,Object.assign({},t,{table:table(t),matches:Object.values(db).filter(m=>m.tid===t.id).map(summary).sort((a,b)=>a.created-b.created)}))}
    if(p[1]!=='matches')return json(res,404,{error:'Not found'});
@@ -243,4 +273,5 @@ http.createServer(async(req,res)=>{
   }
   res.writeHead(200,{'Content-Type':'text/html'});res.end(fs.readFileSync(path.join(__dirname,'public','index.html')));
  }catch(e){json(res,500,{error:'Server error'})}
-}).listen(PORT,()=>console.log(`STREET CRICKET LIVE running on http://localhost:${PORT}`));
+};
+cloudInit().then(()=>http.createServer(handler).listen(PORT,()=>console.log(`STREET CRICKET LIVE running on http://localhost:${PORT}`)));
