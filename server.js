@@ -4,8 +4,9 @@ const PORT=process.env.PORT||3000,DB=path.join(__dirname,'data.json');
 let db={};try{db=JSON.parse(fs.readFileSync(DB,'utf8'))}catch{}
 const save=()=>{try{fs.writeFileSync(DB,JSON.stringify(db))}catch{}cloudSave()};
 // ---- Permanent cloud storage (Upstash Redis REST). Without it, data lives only in local files ----
-const UP=(process.env.UPSTASH_REDIS_REST_URL||'').replace(/\/$/,''),UT=process.env.UPSTASH_REDIS_REST_TOKEN||'',cloud=!!(UP&&UT);
-let timer=null,snap={},snapMeta='',ready=false;
+const clean=v=>String(v||'').trim().replace(/^[A-Z_]{6,}\s*=\s*/,'').replace(/^Bearer\s+/i,'').replace(/^["']+|["']+$/g,'').trim(); // forgives pasted quotes, spaces, KEY= prefixes
+const UP0=clean(process.env.UPSTASH_REDIS_REST_URL),UP=(/^https?:\/\//.test(UP0)?UP0:UP0?'https://'+UP0:'').replace(/\/+$/,''),UT=clean(process.env.UPSTASH_REDIS_REST_TOKEN),cloud=!!(UP&&UT);
+let timer=null,snap={},snapMeta='',ready=false,cloudErr='';
 async function rc(cmds){const r=await fetch(UP+'/pipeline',{method:'POST',headers:{Authorization:'Bearer '+UT,'Content-Type':'application/json'},body:JSON.stringify(cmds)});
  if(!r.ok)throw new Error('HTTP '+r.status);const a=await r.json(),bad=a.find(x=>x.error);if(bad)throw new Error(bad.error);return a.map(x=>x.result)}
 function cloudSave(){if(!cloud||!ready||timer)return;timer=setTimeout(flush,400)}
@@ -21,7 +22,9 @@ async function cloudInit(){
    const pairs=Array.isArray(hm)?hm:Object.entries(hm||{}).flat();
    if(pairs.length){db={};for(let k=0;k<pairs.length;k+=2){db[pairs[k]]=JSON.parse(pairs[k+1]);snap[pairs[k]]=pairs[k+1]}}
    if(mj)snapMeta=mj;break}
-  catch(e){console.log(`Cloud load failed (${i}/3): ${e.message}`);if(i>=3){console.log('Exiting so the host restarts and retries.');process.exit(1)}await new Promise(r=>setTimeout(r,2000))}}
+  catch(e){console.log(`Cloud load failed (${i}/3): ${e.message}`);
+   if(/401|403/.test(e.message)){cloudErr='Cloud storage login was rejected ('+e.message+'). Re-copy the REST URL and REST TOKEN from Upstash into Render. Running WITHOUT permanent storage meanwhile.';
+    console.log('Upstash rejected the URL/token. Starting in LOCAL-ONLY mode so the website stays up. '+cloudErr);return}if(/401|403/.test(e.message))console.log('Upstash rejected the URL/token. Copy the REST URL and REST TOKEN (not the Redis endpoint, not the read-only token) from the REST API section of your Upstash database.');if(i>=3){console.log('Exiting so the host restarts and retries.');process.exit(1)}await new Promise(r=>setTimeout(r,2000))}}
  if(process.env.SECRET)meta.secret=process.env.SECRET;meta.tourneys=meta.tourneys||{};
  ready=true;console.log(`Storage: CLOUD connected - ${Object.keys(db).length} matches loaded`);flush()}
 const subs={};
@@ -195,7 +198,7 @@ const handler=async(req,res)=>{
     return json(res,200,Object.entries(meta.users).map(([n,x])=>({name:n,created:x.created})))}
    if(p[1]==='stats'){if(!statsOK(req))return json(res,403,{error:'Stats are available to admins'});return json(res,200,stats())}
    if(p[1]==='players'){if(!statsOK(req))return json(res,403,{error:'Stats are available to admins'});const r=profile(decodeURIComponent(p[2]||''));return r?json(res,200,r):json(res,404,{error:'Player not found'})}
-   if(p[1]==='config')return json(res,200,{statsPublic:process.env.STATS_PUBLIC==='true',cloud});
+   if(p[1]==='config')return json(res,200,{statsPublic:process.env.STATS_PUBLIC==='true',cloud:cloud&&ready,cloudError:cloudErr});
    if(p[1]==='backup'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});const m2=Object.assign({},meta);delete m2.secret;
     res.writeHead(200,{'Content-Type':'application/json','Content-Disposition':'attachment; filename="scl-backup.json"'});return res.end(JSON.stringify({v:1,at:Date.now(),matches:db,meta:m2}))}
    if(p[1]==='restore'&&req.method==='POST'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});const b=await body(req,8e6);
