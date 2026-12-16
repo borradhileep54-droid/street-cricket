@@ -40,7 +40,7 @@ const eq=(a,b)=>crypto.timingSafeEqual(h256(a),h256(b));
 const hash=(p,salt)=>crypto.scryptSync(p,salt,32).toString('hex');
 const sign=d=>crypto.createHmac('sha256',meta.secret).update(d).digest('hex');
 const mk=(u,role)=>{const d=Buffer.from(JSON.stringify({u,role,e:Date.now()+30*864e5})).toString('base64url');return d+'.'+sign(d)};
-const who=req=>{const[d,sg]=(req.headers.authorization||'').replace('Bearer ','').split('.');if(!d||!sg||!eq(sign(d),sg))return null;
+const who=req=>{let tk=(req.headers.authorization||'').replace('Bearer ','');if(!tk){try{tk=new URL(req.url,'http://x').searchParams.get('t')||''}catch{}}const[d,sg]=tk.split('.');if(!d||!sg||!eq(sign(d),sg))return null;
  try{const o=JSON.parse(Buffer.from(d,'base64url'));return o.e>Date.now()?o:null}catch{return null}};
 const isAdmin=req=>{const w=who(req);return !!w&&w.role==='admin'};
 
@@ -178,6 +178,8 @@ const handler=async(req,res)=>{
  const u=new URL(req.url,'http://x'),p=u.pathname.split('/').filter(Boolean);
  try{
   if(p[0]==='api'){
+   // Scores, fixtures, tournaments and stats need a login. Only these stay public:
+   if(!['login','register','me','config','ping'].includes(p[1])&&!who(req))return json(res,401,{error:'Please log in to view matches'});
    if(p[1]==='stream')return stream(req,res,'*',list());
    if(p[1]==='login'&&req.method==='POST'){const b=await body(req),u=String(b.username||'').trim().toLowerCase(),pw=String(b.password||'');
     const lg=role=>{meta.logins=meta.logins||[];meta.logins.unshift({u,role,t:Date.now()});meta.logins.length=Math.min(meta.logins.length,5000);saveMeta();return json(res,200,{token:mk(u,role),user:{name:u,role}})};
@@ -190,8 +192,8 @@ const handler=async(req,res)=>{
     if(!/^[a-z0-9_]{3,20}$/.test(u))return json(res,400,{error:'Username: 3-20 letters, numbers or _'});
     if(pw.length<6)return json(res,400,{error:'Password must be at least 6 characters'});
     if(eq(u,ADMIN_USER.toLowerCase())||meta.users[u])return json(res,400,{error:'Username already taken'});
-    const salt=crypto.randomBytes(8).toString('hex');meta.users[u]={salt,hash:hash(pw,salt),created:Date.now()};meta.logins=meta.logins||[];meta.logins.unshift({u,role:'user',t:Date.now()});saveMeta();
-    return json(res,201,{token:mk(u,'user'),user:{name:u,role:'user'}})}
+    const salt=crypto.randomBytes(8).toString('hex');meta.users[u]={salt,hash:hash(pw,salt),created:Date.now()};saveMeta();
+    return json(res,201,{ok:true,message:'Account created. Please login.'})}
    if(p[1]==='me'){const w=who(req);return json(res,200,w?{name:w.u,role:w.role}:null)}
    if(p[1]==='users'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});
     if(req.method==='POST'){const b=await body(req);delete meta.users[String(b.username||'')];saveMeta()}
@@ -207,7 +209,7 @@ const handler=async(req,res)=>{
    if(p[1]==='ping'&&req.method==='POST'){const b=await body(req),vid=String(b.vid||'').slice(0,40),pa=String(b.path||'/').slice(0,100);if(!vid)return json(res,400,{error:'vid'});
     const w=who(req),old=pres.get(vid);pres.set(vid,{name:w?w.u:null,role:w?w.role:'guest',path:pa,t:Date.now(),since:old&&old.path===pa?old.since:Date.now()});
     const on=online(),mm=pa.match(/^\/match\/([^\/]+)/),m=mm&&db[mm[1]];let views=0,watching=0;
-    if(m){const k=vid+'|'+m.slug;if(!seenV.has(k)){seenV.add(k);m.views=(m.views||0)+1;save()}views=m.views||0;watching=on.filter(x=>x.path===pa).length}
+    if(m&&w){const k=vid+'|'+m.slug;if(!seenV.has(k)){seenV.add(k);m.views=(m.views||0)+1;save()}views=m.views||0;watching=on.filter(x=>x.path===pa).length}
     return json(res,200,{views,watching,online:on.length})}
    if(p[1]==='activity'){if(!isAdmin(req))return json(res,403,{error:'Admin only'});
     return json(res,200,{online:online().map(x=>({name:x.name,role:x.role,path:x.path,since:x.since})),logins:(meta.logins||[]).slice(0,100),registered:Object.keys(meta.users).length})}

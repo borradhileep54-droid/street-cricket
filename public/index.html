@@ -64,7 +64,13 @@ const HD=()=>({'Content-Type':'application/json',Authorization:'Bearer '+(localS
 const vid=localStorage.vid||(localStorage.vid=Math.random().toString(36).slice(2)+Date.now().toString(36));
 let ME=null,CFG={},es,TM,V=null,LIST=[],TD=null,ST=[],LT='user',PG={views:0,watching:0,online:1},TN=0,ui={tab:'live',ex:'run',wk:false,tt:'points'};
 const adm0=()=>ME&&ME.role==='admin',canStats=()=>adm0()||CFG.statsPublic;
-const sub=(url,fn)=>{es&&es.close();es=new EventSource(url);es.onmessage=e=>fn(JSON.parse(e.data))};
+const _f=window.fetch.bind(window);
+window.fetch=async(u,o={})=>{const api=typeof u==='string'&&u.startsWith('/api/');
+ if(api&&localStorage.tok)o={...o,headers:{Authorization:'Bearer '+localStorage.tok,...(o.headers||{})}};
+ const r=await _f(u,o);
+ if(api&&r.status===401&&!/^\/api\/(login|register)/.test(u)&&typeof ME!=='undefined'&&ME){localStorage.removeItem('tok');localStorage.next=location.pathname;ME=null;go('/login')}
+ return r};
+const sub=(url,fn)=>{es&&es.close();es=new EventSource(url+(url.includes('?')?'&':'?')+'t='+encodeURIComponent(localStorage.tok||''));es.onmessage=e=>fn(JSON.parse(e.data))};
 const go=p=>{history.pushState(0,'',p);route()};
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-l]');if(a){e.preventDefault();go(a.getAttribute('href'))}});
 onpopstate=()=>route();
@@ -75,10 +81,10 @@ const toggleTheme=()=>setTheme(document.documentElement.dataset.theme==='dark'?'
 setTheme(localStorage.theme||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'));
 setTimeout(()=>{$('#splash').classList.add('hide');setTimeout(()=>$('#splash').remove(),600)},1800);
 function navDraw(){const a=adm0(),pa=location.pathname;
- const it=[['/','🏠','Home'],['/live','🔴','Live Matches'],['/history','📜','Match History'],['/tournaments','🏆','Tournaments'],...(canStats()?[['/stats','📊','Player Stats']]:[]),...(a?[['/create','➕','Create Match'],['/tournament/new','🏅','Create Tournament'],['/activity','👥','Activity'],['/admin','⚙️','Admin']]:[])];
- $('#menu').innerHTML=it.map(([h,i,t])=>`<a class="mi ${pa===h||(h==='/tournaments'&&/^\/tournament\/(?!new)/.test(pa))?'on':''}" href="${h}" data-l>${i} ${t}</a>`).join('');
+ const it=!ME?[['/','🏠','Home']]:[['/','🏠','Home'],['/live','🔴','Live Matches'],['/history','📜','Match History'],['/tournaments','🏆','Tournaments'],...(canStats()?[['/stats','📊','Player Stats']]:[]),...(a?[['/create','➕','Create Match'],['/tournament/new','🏅','Create Tournament'],['/activity','👥','Activity'],['/admin','⚙️','Admin']]:[])];
+ if(!ME)it.length=0;$('#menu').innerHTML=it.map(([h,i,t])=>`<a class="mi ${pa===h||(h==='/tournaments'&&/^\/tournament\/(?!new)/.test(pa))?'on':''}" href="${h}" data-l>${i} ${t}</a>`).join('');
  $('#who').innerHTML='<button class="btn o w" onclick="toggleTheme()">🌓 Dark / Light mode</button>'+(ME?`<div class="me"><div class="av">${esc(ME.name[0]||'?').toUpperCase()}</div><div><b>${esc(ME.name)}</b><br><small>${a?'Admin':'Viewer'}</small></div></div><button class="btn o w" onclick="logout()">Logout</button>`:'<a class="btn w" href="/login" data-l>Login</a>')}
-async function ping(){try{PG=await(await fetch('/api/ping',{method:'POST',headers:HD(),body:JSON.stringify({vid,path:location.pathname})})).json();showPing()}catch{}}
+async function ping(){try{PG=await(await fetch('/api/ping',{method:'POST',headers:HD(),body:JSON.stringify({vid,path:ME?location.pathname:'/login'})})).json();showPing()}catch{}}
 function showPing(){const o=$('#onl');if(o)o.textContent='🟢 '+(PG.online||1)+' online';const w=$('#vw');if(w)w.innerHTML=`👁 ${PG.views} view${PG.views==1?'':'s'} · 🟢 ${PG.watching} watching`}
 setInterval(ping,15000);
 
@@ -94,6 +100,7 @@ const pl=n=>`<a href="/player/${encodeURIComponent(n)}" data-l style="color:var(
 async function route(){
  es&&es.close();es=null;V=null;clearInterval(TM);closeMenu();
  const p=location.pathname.split('/').filter(Boolean),P=p[0]||'home';navDraw();window.scrollTo(0,0);ping();
+ if(!ME&&P!=='home'&&P!=='login'){localStorage.next=location.pathname;return loginPage(true)}
  if(P==='match')return matchPage(p[1]);
  if(P==='tournaments')return tList();
  if(P==='tournament'){if(p[1]==='new'){if(!adm())return;return tNew()}return tPage(p[1])}
@@ -103,23 +110,28 @@ async function route(){
  if(P==='player')return playerPage(decodeURIComponent(p[1]||''));
  if(P==='activity'){if(!adm())return;return actPage()}
  if(P==='admin'){if(!adm())return;return sub('/api/stream',l=>{LIST=l;adminPage()})}
+ if(!ME)return landing();
  sub('/api/stream',l=>{LIST=l;P==='live'?livePage():P==='history'?histPage():homePage()});
 }
 const adm=()=>{if(adm0())return true;go('/login');return false};
 function livePage(){const a=LIST.filter(s=>s.state==='live'||s.state==='break');app.innerHTML=`<h2>🔴 Live Matches</h2>${a.length?grid(a):'<div class="card">No live matches right now.</div>'}`}
 function histPage(){const a=LIST.filter(s=>s.state==='completed'||s.state==='cancelled');app.innerHTML=`<h2>📜 Match History</h2>${a.length?grid(a):'<div class="card">No completed matches yet.</div>'}`}
 function homePage(){const live=LIST.filter(s=>s.state==='live'||s.state==='break');
- app.innerHTML=`<div class="hero"><h1>STREET <b>CRICKET</b> LIVE</h1><small>Ball-by-ball scores, tournaments and player stats. No login needed to watch.</small><div style="margin-top:12px"><a class="btn" href="/live" data-l>Live Matches</a><a class="btn y" href="/tournaments" data-l>Tournaments</a>${adm0()?'<a class="btn o" href="/create" data-l>Create Match</a>':''}</div></div>
+ app.innerHTML=`<div class="hero"><h1>STREET <b>CRICKET</b> LIVE</h1><small>Ball-by-ball scores, tournaments and player stats.</small><div style="margin-top:12px"><a class="btn" href="/live" data-l>Live Matches</a><a class="btn y" href="/tournaments" data-l>Tournaments</a>${adm0()?'<a class="btn o" href="/create" data-l>Create Match</a>':''}</div></div>
  ${sect('🔴 Live now',live)||'<div class="card">No live match right now.</div>'}${sect('⏳ Upcoming',LIST.filter(s=>s.state==='upcoming'))}${sect('✅ Recent results',LIST.filter(s=>s.state==='completed').slice(0,6))}`}
 
 // ---------- login ----------
-function loginPage(){app.innerHTML=`<div class="card auth"><div class="seg"><button class="${LT==='user'?'on':''}" onclick="LT='user';loginPage()">👤 User</button><button class="${LT==='admin'?'on':''}" onclick="LT='admin';loginPage()">🔐 Admin</button></div>
+function landing(){app.innerHTML=`<div class="hero"><h1>STREET <b>CRICKET</b> LIVE</h1><small>Live scores, fixtures and tournaments for local street cricket.</small><div style="margin-top:14px"><a class="btn" href="/login" data-l>🔐 Login to watch</a></div><p><small>Log in or create a free viewer account to follow every match live.</small></p></div>`}
+function loginPage(msg){app.innerHTML=`<div class="card auth">${msg?'<div class="card" style="background:var(--c2)">🔒 Please log in to view scores and fixtures.</div>':''}<div class="seg"><button class="${LT==='user'?'on':''}" onclick="LT='user';loginPage()">👤 User</button><button class="${LT==='admin'?'on':''}" onclick="LT='admin';loginPage()">🔐 Admin</button></div>
  <h2 style="margin-top:0">${LT==='admin'?'Admin login':'User login'}</h2><label>Username</label><input id="lu" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
  <button class="btn w" onclick="doLogin()">Login</button>${LT==='user'?'<button class="btn o w" onclick="doReg()">Create viewer account</button>':''}
- <p><small>${LT==='admin'?'Admins create and score matches, run tournaments and see stats.':'Viewers can follow every match live. No account is needed just to watch.'}</small></p></div>`}
-async function auth(url,as){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#lu').value,password:$('#lp').value,as})});
- const d=await r.json();if(!r.ok)return alert(d.error);localStorage.tok=d.token;ME=d.user;go(adm0()?'/admin':'/')}
-const doLogin=()=>auth('/api/login',LT),doReg=()=>auth('/api/register');
+ <div id="lm" style="margin:6px 0"></div><p><small>${LT==='admin'?'Admins create and score matches, run tournaments and see stats.':'Log in to see live scores, fixtures and results. New here? Type a username (3-20 letters/numbers) and a password (6+ characters), press Create viewer account, then press Login.'}</small></p></div>`}
+async function doLogin(){const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#lu').value,password:$('#lp').value,as:LT})});
+ const d=await r.json();if(!r.ok){$('#lm').innerHTML='<span style="color:var(--r)">'+esc(d.error)+'</span>';return}
+ localStorage.tok=d.token;ME=d.user;const nx=localStorage.next;localStorage.removeItem('next');go(nx||(adm0()?'/admin':'/'))}
+async function doReg(){const r=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#lu').value,password:$('#lp').value})});
+ const d=await r.json();if(!r.ok){$('#lm').innerHTML='<span style="color:var(--r)">'+esc(d.error)+'</span>';return}
+ $('#lm').innerHTML='<span style="color:var(--g)">✅ Account created! Press Login to continue.</span>';$('#lp').focus()}
 function logout(){localStorage.removeItem('tok');ME=null;go('/')}
 
 // ---------- create match ----------
